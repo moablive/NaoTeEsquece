@@ -519,22 +519,6 @@ async function destroy() {
           <label class="block text-xs font-medium text-m-muted uppercase tracking-wider">
             <span class="inline-flex items-center justify-center h-4 w-4 mr-1 rounded-full bg-m-surface-overlay text-[10px]">2</span>{{ termos.etapa2 }}
           </label>
-          <div v-if="loanToEdit" class="grid grid-cols-2 gap-2">
-            <button
-              @click="form.status = 'active'"
-              class="px-4 py-2.5 rounded-xl border border-m-surface-border font-medium transition-colors"
-              :class="form.status === 'active' ? 'bg-orange-500/15 text-orange-500 border-orange-500/50' : 'bg-m-surface-overlay text-m-muted'"
-            >
-              {{ termos.aberto }}
-            </button>
-            <button
-              @click="handlePagoClick"
-              class="px-4 py-2.5 rounded-xl border border-m-surface-border font-medium transition-colors"
-              :class="form.status === 'paid' ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/50' : 'bg-m-surface-overlay text-m-muted'"
-            >
-              {{ termos.pago }}
-            </button>
-          </div>
           <div>
             <div class="text-xs font-medium text-m-muted uppercase tracking-wider">{{ termos.comp2 }}</div>
             <p class="text-[11px] text-m-muted mb-1.5">{{ termos.comp2Dica }}</p>
@@ -572,6 +556,22 @@ async function destroy() {
             class="w-full text-sm text-m-muted file:mr-3 file:px-3 file:py-2 file:rounded-xl file:border-0 file:bg-m-surface-raised file:text-m-fg"
             @change="onPaymentFileChange"
           />
+          </div>
+          <div v-if="loanToEdit" class="grid grid-cols-2 gap-2">
+            <button
+              @click="form.status = 'active'"
+              class="px-4 py-2.5 rounded-xl border border-m-surface-border font-medium transition-colors"
+              :class="form.status === 'active' ? 'bg-orange-500/15 text-orange-500 border-orange-500/50' : 'bg-m-surface-overlay text-m-muted'"
+            >
+              {{ termos.aberto }}
+            </button>
+            <button
+              @click="handlePagoClick"
+              class="px-4 py-2.5 rounded-xl border border-m-surface-border font-medium transition-colors"
+              :class="form.status === 'paid' ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/50' : 'bg-m-surface-overlay text-m-muted'"
+            >
+              {{ termos.pago }}
+            </button>
           </div>
         </div>
       </div>
