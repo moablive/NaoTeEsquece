@@ -100,7 +100,7 @@
           :class="isTasksVisible ? 'bg-[var(--accent)]/20 border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-hover)] border-white/5 text-[var(--muted)] hover:text-white'"
           title="Exibir tarefas"
         >
-          <img src="/logo/icon-192.png" class="w-4 h-4 rounded-full" alt="" /><span class="hidden sm:inline">Tarefas</span>
+          <CheckCircleIcon class="w-4 h-4" /><span class="hidden sm:inline">Tarefas</span>
         </button>
 
         <button
@@ -110,7 +110,7 @@
           :class="isMoneyAppVisible ? 'bg-[#30d158]/20 border-[#30d158] text-[#30d158]' : 'bg-[var(--bg-hover)] border-white/5 text-[var(--muted)] hover:text-white'"
           title="Exibir lançamentos do Dinheiro"
         >
-          <img src="/logo/icon-192.png" class="w-4 h-4 rounded-full" alt="" /><span class="hidden sm:inline">Dinheiro</span>
+          <CurrencyDollarIcon class="w-4 h-4" /><span class="hidden sm:inline">Dinheiro</span>
         </button>
 
         <button
@@ -650,7 +650,9 @@ import {
   FolderIcon,
   BriefcaseIcon,
   ShoppingCartIcon,
-  StarIcon
+  StarIcon,
+  CheckCircleIcon,
+  CurrencyDollarIcon
 } from '@heroicons/vue/24/outline';
 import { CalendarIcon } from '@heroicons/vue/24/solid';
 import BuscaPilula from './BuscaPilula.vue';
