@@ -6,6 +6,8 @@ const props = defineProps<{
   title?: string;
   disableClickOutside?: boolean;
   hideCloseBtn?: boolean;
+  /** Fica acima de qualquer outro modal (ex.: confirmação aberta de dentro dos detalhes, que usam z-index 9999). */
+  topo?: boolean;
 }>();
 const emit = defineEmits<{ (e: 'close'): void }>();
 
@@ -19,7 +21,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
 <template>
   <Teleport to="body">
     <transition name="mny-modal" appear>
-      <div v-if="open" class="mny-modal-shell" @click.self="!props.disableClickOutside && emit('close')">
+      <div v-if="open" class="mny-modal-shell" :style="props.topo ? { zIndex: 10000 } : undefined" @click.self="!props.disableClickOutside && emit('close')">
         <div
           class="mny-modal-panel"
           role="dialog"

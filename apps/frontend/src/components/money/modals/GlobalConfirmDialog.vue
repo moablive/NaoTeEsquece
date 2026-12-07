@@ -6,7 +6,7 @@ const { isOpen, options, close } = useConfirmDialog();
 </script>
 
 <template>
-  <Modal :open="isOpen" @close="close(false)">
+  <Modal :open="isOpen" topo @close="close(false)">
     <div class="p-6 space-y-6">
       <header>
         <h2 class="text-xl font-bold tracking-tight text-m-fg">{{ options.title || (options.isAlert ? 'Atenção' : 'Confirmação') }}</h2>
