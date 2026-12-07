@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nomeDaConta } from '@/lib/money/utils/conta';
 import { ref, watch, computed } from 'vue';
-import { api, fileToBase64 } from '@/lib/money/api';
+import { api, fileToBase64, ApiError } from '@/lib/money/api';
 import type { LoanItem, Account, Category } from '@/lib/money/models';
 import { useConfirmDialog } from '@/composables/money/useConfirmDialog';
 import { onKeyStroke } from '@vueuse/core';
@@ -241,6 +241,16 @@ watch(show, async (val) => {
   }
 }, { immediate: true });
 
+/** Motivo legível do erro: status e mensagem da API, ou o texto do erro do navegador. */
+function motivoDoErro(e: unknown): string {
+  if (e instanceof ApiError) {
+    const corpo = e.body as { message?: string; error?: string } | string | null;
+    const detalhe = typeof corpo === 'string' ? corpo.slice(0, 120) : corpo?.message || corpo?.error || '';
+    return `(${e.status}${detalhe ? `: ${detalhe}` : ''})`;
+  }
+  return e instanceof Error ? `(${e.message})` : '';
+}
+
 async function save() {
   if (!form.value.type) return;
   if (form.value.status === 'paid') {
@@ -269,6 +279,8 @@ async function save() {
     }
   }
 
+  try {
+    loading.value = true;
   const payload = {
     description: form.value.description,
     amount: apiAmount,
@@ -287,8 +299,6 @@ async function save() {
       : undefined,
   };
 
-  try {
-    loading.value = true;
     if (props.loanToEdit) {
       await api.put(`/loans/${props.loanToEdit.id}`, payload);
     } else {
@@ -297,7 +307,7 @@ async function save() {
     emit('saved', form.value.status);
     show.value = false;
   } catch (error) {
-    await alert('Erro ao salvar empréstimo.');
+    await alert(`Erro ao salvar empréstimo. ${motivoDoErro(error)}`);
     console.error(error);
   } finally {
     loading.value = false;
