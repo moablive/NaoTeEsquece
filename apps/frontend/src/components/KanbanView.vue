@@ -1,29 +1,29 @@
 <template>
   <div class="flex flex-col h-full min-h-0">
     <!-- Barra do quadro -->
-    <div class="flex items-center gap-3 mb-4 shrink-0">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 shrink-0">
       <h2 class="text-[20px] font-bold text-[var(--text)]">Kanban</h2>
 
       <span class="text-[12px] text-[var(--muted2)] hidden md:inline">
         arraste da sidebar para uma coluna
       </span>
 
-      <label class="hidden sm:flex items-center gap-2 text-[13px] text-[var(--muted)] hover:text-[var(--text)] cursor-pointer transition-colors ml-2">
+      <label class="flex items-center gap-2 text-[13px] text-[var(--muted)] hover:text-[var(--text)] cursor-pointer transition-colors md:ml-2">
         <input type="checkbox" v-model="showCompleted" class="w-4 h-4 rounded accent-[var(--accent)]" />
         Mostrar concluídas
       </label>
 
-      <span class="ml-auto text-[13px] text-[var(--muted)]">
+      <span class="ml-auto text-[13px] text-[var(--muted)] text-right">
         {{ boardCount }} no quadro · {{ foraCount }} fora
       </span>
     </div>
 
     <!-- As três colunas fixas -->
-    <div class="flex-1 min-h-0 flex gap-4">
+    <div class="flex-1 min-h-0 flex gap-4 max-md:overflow-x-auto max-md:snap-x max-md:snap-mandatory max-md:pb-2">
       <section
         v-for="col in columns"
         :key="col.id"
-        class="flex-1 min-w-0 bg-[var(--bg-side)] border rounded-2xl flex flex-col overflow-hidden transition-colors"
+        class="flex-1 min-w-0 max-md:flex-none max-md:w-[86%] max-md:snap-center bg-[var(--bg-side)] border rounded-2xl flex flex-col overflow-hidden transition-colors"
         :style="dragOverColumn === col.id ? { borderColor: col.color, boxShadow: `inset 0 0 0 1px ${col.color}` } : {}"
         :class="dragOverColumn === col.id ? '' : 'border-black/30'"
         @dragover.prevent="dragOverColumn = col.id"
@@ -34,7 +34,7 @@
 
         <div class="flex items-center gap-2.5 px-4 pt-3 pb-2 relative">
           <span class="w-[11px] h-[11px] rounded-full shrink-0" :style="{ backgroundColor: col.color }"></span>
-          <h3 class="text-[14px] font-semibold text-[var(--text)]">{{ col.label }}</h3>
+          <h3 class="text-[14px] font-semibold text-[var(--text)] min-w-0 break-words [overflow-wrap:anywhere]">{{ col.label }}</h3>
           <span class="ml-auto text-[12px] text-[var(--muted)]">{{ col.tasks.length }}</span>
           <button
             @click.stop="openMenu = openMenu === col.id ? null : col.id"
@@ -126,13 +126,13 @@
                 <div class="flex items-center gap-2 mt-2 flex-wrap">
                   <!-- de qual lista veio: é o que faz o quadro central funcionar -->
                   <span
-                    class="inline-flex items-center gap-1.5 text-[10px] font-semibold rounded-full bg-white/[0.06] text-[var(--muted)] pl-1 pr-2 py-0.5"
+                    class="inline-flex items-start gap-1.5 max-w-full text-[10px] font-semibold rounded-2xl bg-white/[0.06] text-[var(--muted)] pl-1 pr-2 py-0.5"
                     :title="`Lista: ${listNameOf(task)}`"
                   >
-                    <span class="w-[11px] h-[11px] rounded-full overflow-hidden flex items-center justify-center shrink-0" :class="listColorOf(task)">
+                    <span class="w-[11px] h-[11px] mt-px rounded-full overflow-hidden flex items-center justify-center shrink-0" :class="listColorOf(task)">
                       <img v-if="isImageIcon(listIconOf(task))" :src="listIconOf(task)" class="w-full h-full object-cover" />
                     </span>
-                    {{ listNameOf(task) }}
+                    <span class="min-w-0 break-words [overflow-wrap:anywhere]">{{ listNameOf(task) }}</span>
                   </span>
 
                   <button
