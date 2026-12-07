@@ -93,7 +93,12 @@ async fn main() -> Result<()> {
         .build()
         .context("cliente HTTP")?;
     let db = db::Db::connect(&cfg.database_url).await?;
-    let bot = Bot::new(cfg.telegram_token.clone());
+    // O cliente padrão do teloxide desiste em 17 s, menos que o long-polling de 30 s.
+    let tg_http = teloxide::net::default_reqwest_settings()
+        .timeout(Duration::from_secs(120))
+        .build()
+        .context("cliente HTTP do Telegram")?;
+    let bot = Bot::with_client(cfg.telegram_token.clone(), tg_http);
     let pusher = push::Pusher::new(
         http.clone(),
         cfg.vapid_public.as_deref(),
