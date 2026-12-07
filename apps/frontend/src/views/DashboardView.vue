@@ -257,7 +257,7 @@
         />
         <!-- Destino da busca das outras visões (calendário, notas, e-mail): todas ficam aqui, à esquerda dos seletores. -->
         <div id="busca-slot" class="flex items-center"></div>
-        <div class="flex items-center bg-[var(--bg-hover)] rounded-md border border-white/5 p-0.5">
+        <div class="max-md:hidden flex items-center bg-[var(--bg-hover)] rounded-md border border-white/5 p-0.5">
           <button
             v-for="mode in viewModes"
             :key="mode.id"
@@ -406,6 +406,24 @@
       </div>
     </main>
     </div>
+    <!-- Módulos no celular: barra fixa embaixo (o seletor do topo some abaixo de md) -->
+    <nav
+      class="md:hidden shrink-0 flex bg-[var(--bg-side)] border-t border-black/30 z-40"
+      aria-label="Módulos"
+    >
+      <button
+        v-for="mode in viewModes"
+        :key="mode.id"
+        type="button"
+        class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 pt-2 pb-1.5 transition-colors"
+        :class="viewMode === mode.id ? 'text-[var(--accent)]' : 'text-[var(--muted)]'"
+        :aria-current="viewMode === mode.id ? 'page' : undefined"
+        @click="viewMode = mode.id"
+      >
+        <component :is="mode.icon" class="w-6 h-6" />
+        <span class="text-[10px] font-medium leading-none truncate max-w-full px-0.5">{{ mode.curto }}</span>
+      </button>
+    </nav>
     <BarraPerfil :notas="viewMode === 'notes'" @settings="isSettingsOpen = true" @logout="logout" />
   </div>
 
@@ -681,13 +699,13 @@ const editingTaskId = ref<string | null>(null);
 type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail' | 'money';
 const viewMode = ref<ViewMode>('calendar');
 import BuscaPilula from '../components/BuscaPilula.vue';
-const viewModes: { id: ViewMode; label: string; icon: any }[] = [
-  { id: 'list', label: 'Lista (⌥+⇧1)', icon: QueueListIcon },
-  { id: 'calendar', label: 'Calendário (⌥+⇧2)', icon: CalendarDaysIcon },
-  { id: 'kanban', label: 'Kanban (⌥+⇧3)', icon: ViewColumnsIcon },
-  { id: 'notes', label: 'Notas (⌥+⇧4)', icon: DocumentTextIcon },
-  { id: 'mail', label: 'E-mail (⌥+⇧5)', icon: EnvelopeIcon },
-  { id: 'money', label: 'Dinheiro (⌥+⇧6)', icon: CurrencyDollarIcon },
+const viewModes: { id: ViewMode; curto: string; label: string; icon: any }[] = [
+  { id: 'list', curto: 'Tarefas', label: 'Lista (⌥+⇧1)', icon: QueueListIcon },
+  { id: 'calendar', curto: 'Agenda', label: 'Calendário (⌥+⇧2)', icon: CalendarDaysIcon },
+  { id: 'kanban', curto: 'Kanban', label: 'Kanban (⌥+⇧3)', icon: ViewColumnsIcon },
+  { id: 'notes', curto: 'Notas', label: 'Notas (⌥+⇧4)', icon: DocumentTextIcon },
+  { id: 'mail', curto: 'E-mail', label: 'E-mail (⌥+⇧5)', icon: EnvelopeIcon },
+  { id: 'money', curto: 'Dinheiro', label: 'Dinheiro (⌥+⇧6)', icon: CurrencyDollarIcon },
 ];
 const iconeDaVisao = computed(() => viewModes.find((v) => v.id === viewMode.value)?.icon ?? QueueListIcon);
 

@@ -109,23 +109,23 @@ const showCsv = ref(false);
 </script>
 
 <template>
-  <div class="money-root flex-1 min-h-0 min-w-0 flex flex-col md:flex-row bg-m-surface-base text-m-fg">
+  <div class="money-root relative flex-1 min-h-0 min-w-0 flex flex-col md:flex-row bg-m-surface-base text-m-fg">
     <!-- Menu: coluna no desktop, faixa rolável no celular -->
     <aside class="shrink-0 md:w-56 md:border-r border-b md:border-b-0 border-m-surface-border md:overflow-y-auto mny-custom-scrollbar">
-      <div class="p-2 md:p-3 flex md:flex-col gap-1 overflow-x-auto md:overflow-visible mny-custom-scrollbar">
+      <div class="p-2 md:p-3 flex md:flex-col gap-1 overflow-x-auto md:overflow-visible snap-x mny-custom-scrollbar">
         <button
-          class="mny-btn-lime shrink-0 md:w-full md:mb-2"
+          class="mny-btn-lime shrink-0 md:w-full md:mb-2 max-md:hidden"
           type="button"
           @click="showCreate = true"
         >+ Novo lançamento</button>
         <template v-for="item in nav" :key="item.label">
           <MoneyLink
             :to="item.to!"
-            class="shrink-0 flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors"
+            class="shrink-0 snap-start flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors max-md:flex-col max-md:gap-1 max-md:min-w-[68px] max-md:px-2 max-md:text-[11px]"
             :class="isActive(item) ? 'bg-m-accent text-white' : 'text-m-muted hover:bg-m-surface-overlay hover:text-m-fg'"
           >
             <span class="shrink-0" v-html="item.icon"></span>
-            <span class="flex-1">{{ item.label }}</span>
+            <span class="md:flex-1">{{ item.label }}</span>
             <span
               v-if="item.label === 'Registro por voz' && voicePending > 0"
               class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-m-lime text-m-lime-fg"
@@ -136,7 +136,7 @@ const showCsv = ref(false);
               v-for="child in item.children"
               :key="child.to"
               :to="child.to"
-              class="shrink-0 flex items-center gap-3 md:pl-9 px-3 py-1.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition-colors"
+              class="shrink-0 snap-start flex items-center gap-3 md:pl-9 px-3 py-1.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition-colors max-md:flex-col max-md:gap-1 max-md:min-w-[68px] max-md:px-2 max-md:text-[11px]"
               :class="route.path === child.to ? 'text-m-fg bg-m-surface-overlay' : 'text-m-muted hover:bg-m-surface-overlay hover:text-m-fg'"
             >
               <span class="shrink-0" v-html="child.icon"></span>
@@ -145,7 +145,7 @@ const showCsv = ref(false);
           </template>
         </template>
         <button
-          class="mny-btn-ghost shrink-0 md:w-full md:mt-3"
+          class="mny-btn-ghost shrink-0 md:w-full md:mt-3 max-md:min-w-[68px]"
           type="button"
           @click="showCsv = true"
         >Importar CSV</button>
@@ -164,6 +164,14 @@ const showCsv = ref(false);
       </div>
       <component :is="current" v-else :key="route.path.startsWith('/emprestimos') ? 'loans' : route.path" />
     </main>
+
+    <!-- Celular: novo lançamento sempre à mão (no desktop fica no menu lateral) -->
+    <button
+      type="button"
+      class="md:hidden absolute right-4 bottom-4 z-20 w-14 h-14 rounded-full mny-btn-lime shadow-xl flex items-center justify-center text-3xl leading-none"
+      aria-label="Novo lançamento"
+      @click="showCreate = true"
+    >+</button>
 
     <NewTransactionModal v-model:open="showCreate" />
     <GlobalConfirmDialog />
