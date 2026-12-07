@@ -186,7 +186,7 @@ flowchart LR
   subgraph awl_network["🐳 Docker · awl_network"]
     NGINX["nginx<br/>todoapp_frontend:80"]
     API["Rust · axum + sqlx<br/>todoapp_backend:3000"]
-    BOT["Telegram Bot<br/>todoapp_bot"]
+    BOT["Telegram Bot<br/>@naoteesquece_bot"]
     PG["PostgreSQL<br/>server_db_postgres:5432<br/>database 'todo_bot'"]
   end
 
