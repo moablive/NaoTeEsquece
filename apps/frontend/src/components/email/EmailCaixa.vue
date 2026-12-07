@@ -311,6 +311,7 @@ import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, Ch
 import BuscaPilula from '../BuscaPilula.vue';
 import { mailErrorText, useMailStore } from '@/stores/mail';
 import type { MailCategory, MailFolderDto, MailMessageSummaryDto } from '@/types/mail';
+import { useConfirmDialog } from '@/composables/useConfirmDialog';
 import { CATEGORY_CLASS, CATEGORY_LABEL, folderDepth, folderLabel, folderPath, longDate, senderName, shortDate } from '@/components/email/mailFormat';
 
 const emit = defineEmits<{ (e: 'open-config'): void; (e: 'open-suggestions'): void }>();
@@ -631,10 +632,20 @@ const naLixeira = computed(() => {
   return !!m && mail.folders.some((f) => f.accountId === m.accountId && f.folder === m.folder && f.role === 'trash');
 });
 
+const dialog = useConfirmDialog();
+
 async function apagar() {
   const m = mail.activeMessage;
   if (!m || apagando.value) return;
-  if (naLixeira.value && !window.confirm('Apagar este e-mail de vez? Isso não pode ser desfeito.')) return;
+  if (
+    naLixeira.value &&
+    !(await dialog.confirm({
+      title: 'Apagar de vez',
+      message: 'Apagar este e-mail de vez? Isso não pode ser desfeito.',
+      confirmText: 'Apagar',
+      tone: 'aviso',
+    }))
+  ) return;
   apagando.value = true;
   openError.value = '';
   try {

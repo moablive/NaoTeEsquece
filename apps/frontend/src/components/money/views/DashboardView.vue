@@ -8,6 +8,9 @@ import DashboardCategories from '@/components/money/dashboard/DashboardCategorie
 import DashboardUpcoming from '@/components/money/dashboard/DashboardUpcoming.vue';
 import DashboardMensalidades from '@/components/money/dashboard/DashboardMensalidades.vue';
 import Modal from '@/components/money/modals/Modal.vue';
+import { useConfirmDialog } from '@/composables/money/useConfirmDialog';
+
+const { confirm } = useConfirmDialog();
 import type { CategoryRankingResponse, DashboardSummaryResponse, SpendingEvolutionResponse } from '@/lib/money/models';
 
 // Lazy-load the modal so it's not in the initial bundle
@@ -139,7 +142,7 @@ function chooseDismissUpcoming() {
 
 async function handleDeleteTransactionFromDashboard() {
   if (!transactionToView.value) return;
-  if (!confirm('Tem certeza que deseja excluir esta transação?')) return;
+  if (!(await confirm('Tem certeza que deseja excluir esta transação?'))) return;
   try {
     await api.delete(`/transactions/${transactionToView.value.id}`);
     showTransactionDetails.value = false;

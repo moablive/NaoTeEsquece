@@ -517,6 +517,9 @@ import SegurancaConta from './SegurancaConta.vue';
 import { useFotoPerfil, emailDoToken, inicialDaConta } from '@/composables/useFotoPerfil';
 import type { NoteReminderSettingsDto } from '@/types/notes';
 import { hubCliente } from '@/stores/auth';
+import { useConfirmDialog } from '@/composables/useConfirmDialog';
+
+const dialog = useConfirmDialog();
 
 interface ReminderSettings {
   remindAtTime: boolean;
@@ -702,7 +705,13 @@ async function syncCalendar(cal: CalendarSubscription) {
 }
 
 async function removeCalendar(cal: CalendarSubscription) {
-  if (!window.confirm(`Remover "${cal.name}"? Os eventos sincronizados dele saem do calendário.`)) return;
+  const ok = await dialog.confirm({
+    title: 'Remover calendário',
+    message: `Remover "${cal.name}"? Os eventos sincronizados dele saem do calendário.`,
+    confirmText: 'Remover',
+    tone: 'aviso',
+  });
+  if (!ok) return;
   try {
     await api.delete(`/calendars/${cal.id}`);
     calendars.value = calendars.value.filter((c) => c.id !== cal.id);
