@@ -174,11 +174,13 @@ const navMobile = computed(() =>
       <component :is="current" v-else :key="route.path.startsWith('/emprestimos') ? 'loans' : route.path" />
     </main>
 
-    <!-- Celular: o botão + amarelo concentra tudo (novo lançamento, telas e importar CSV) -->
+    <!-- Celular: o botão + amarelo concentra tudo (novo lançamento, telas e importar CSV). O contêiner some a partir de md: o
+         display da classe mny-btn-lime anulava o md:hidden do próprio botão e ele aparecia no desktop/PWA. -->
+    <div class="md:hidden">
     <template v-if="fabAberto">
-      <div class="md:hidden absolute inset-0 z-20 bg-black/50" @click="fabAberto = false"></div>
+      <div class="absolute inset-0 z-20 bg-black/50" @click="fabAberto = false"></div>
       <div
-        class="md:hidden absolute right-4 bottom-20 z-30 w-64 max-h-[70%] overflow-y-auto rounded-2xl border border-m-surface-border bg-m-surface-base shadow-2xl p-2 space-y-1 mny-custom-scrollbar"
+        class="absolute right-4 bottom-20 z-30 w-64 max-h-[70%] overflow-y-auto rounded-2xl border border-m-surface-border bg-m-surface-base shadow-2xl p-2 space-y-1 mny-custom-scrollbar"
       >
         <button
           type="button"
@@ -211,12 +213,13 @@ const navMobile = computed(() =>
     </template>
     <button
       type="button"
-      class="md:hidden absolute right-4 bottom-4 z-30 w-14 h-14 rounded-full mny-btn-lime shadow-xl flex items-center justify-center text-3xl leading-none transition-transform"
+      class="absolute right-4 bottom-4 z-30 w-14 h-14 rounded-full mny-btn-lime shadow-xl flex items-center justify-center text-3xl leading-none transition-transform"
       :class="fabAberto ? 'rotate-45' : ''"
       :aria-label="fabAberto ? 'Fechar menu' : 'Menu do financeiro'"
       :aria-expanded="fabAberto"
       @click="fabAberto = !fabAberto"
     >+</button>
+    </div>
 
     <NewTransactionModal v-model:open="showCreate" />
     <GlobalConfirmDialog />
