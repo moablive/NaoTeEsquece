@@ -306,7 +306,7 @@
 
 
       <!-- Dinheiro (ex-MoneyAPP, fundido ao TodoAPP): mesma sessão, backend em /api/money (carregada sob demanda) -->
-      <div v-else-if="viewMode === 'money'" class="flex-1 min-h-0 min-w-0 flex">
+      <div v-else-if="viewMode === 'money'" class="flex-1 min-h-0 min-w-0 flex md:pt-14">
         <MoneyView />
       </div>
 
