@@ -290,7 +290,8 @@ const loadUpcoming = async (fromParam: string, toParam: string, fromDate: Date, 
     const upcomingLoans = loansRes.items.filter((loan: any) => {
       if (loan.status !== 'active') return false;
       const loanDate = new Date(loan.date);
-      return loanDate >= upcomingFromDate && loanDate <= upcomingToDate;
+      // Empréstimo em aberto já vencido continua na lista (atrasado), só o limite futuro vale.
+      return loanDate <= upcomingToDate;
     }).map((loan: any) => {
       const type = loan.type === 'received' ? 'expense' : 'income';
       const amount = type === 'expense' ? -Math.abs(Number(loan.amount)) : Math.abs(Number(loan.amount));
@@ -416,7 +417,7 @@ const loadUpcoming = async (fromParam: string, toParam: string, fromDate: Date, 
       upcomingTransactions.value = [...pendingTransactions, ...upcomingLoans, ...creditCardInvoices]
         .filter((t: any) => {
            const d = new Date(t.originalOccurredAt);
-           return !dismissedKeys.value.includes(t.itemKey) && d >= upcomingFromDate && d <= upcomingToDate;
+           return !dismissedKeys.value.includes(t.itemKey) && (t.isLoan || d >= upcomingFromDate) && d <= upcomingToDate;
         })
         .sort((a: any, b: any) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime());
     }
