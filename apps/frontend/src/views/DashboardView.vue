@@ -408,7 +408,7 @@
     </div>
     <!-- Módulos no celular: barra fixa embaixo (o seletor do topo some abaixo de md) -->
     <nav
-      class="md:hidden shrink-0 flex bg-[var(--bg-side)] border-t border-black/30 z-40"
+      class="md:hidden shrink-0 sticky bottom-0 flex bg-[var(--bg-side)] border-t border-black/30 z-[60] pb-[env(safe-area-inset-bottom)]"
       aria-label="Módulos"
     >
       <button

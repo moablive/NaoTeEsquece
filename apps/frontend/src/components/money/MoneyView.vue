@@ -106,12 +106,21 @@ onMounted(iniciar);
 
 const showCreate = ref(false);
 const showCsv = ref(false);
+const fabAberto = ref(false);
+
+// Lista plana (itens e subitens) para o menu do botão + no celular.
+const navMobile = computed(() =>
+  nav.flatMap((i) => [
+    { to: i.to!, label: i.label, icon: i.icon, filho: false },
+    ...(i.children ?? []).map((c) => ({ to: c.to, label: c.label, icon: c.icon, filho: true })),
+  ]),
+);
 </script>
 
 <template>
   <div class="money-root relative flex-1 min-h-0 min-w-0 flex flex-col md:flex-row bg-m-surface-base text-m-fg">
-    <!-- Menu: coluna no desktop, faixa rolável no celular -->
-    <aside class="shrink-0 md:w-56 md:border-r border-b md:border-b-0 border-m-surface-border md:overflow-y-auto mny-custom-scrollbar">
+    <!-- Menu lateral (desktop). No celular tudo mora no botão + amarelo -->
+    <aside class="max-md:hidden shrink-0 md:w-56 md:border-r border-b md:border-b-0 border-m-surface-border md:overflow-y-auto mny-custom-scrollbar">
       <div class="p-2 md:p-3 flex md:flex-col gap-1 overflow-x-auto md:overflow-visible snap-x mny-custom-scrollbar">
         <button
           class="mny-btn-lime shrink-0 md:w-full md:mb-2 max-md:hidden"
@@ -165,12 +174,48 @@ const showCsv = ref(false);
       <component :is="current" v-else :key="route.path.startsWith('/emprestimos') ? 'loans' : route.path" />
     </main>
 
-    <!-- Celular: novo lançamento sempre à mão (no desktop fica no menu lateral) -->
+    <!-- Celular: o botão + amarelo concentra tudo (novo lançamento, telas e importar CSV) -->
+    <template v-if="fabAberto">
+      <div class="md:hidden absolute inset-0 z-20 bg-black/50" @click="fabAberto = false"></div>
+      <div
+        class="md:hidden absolute right-4 bottom-20 z-30 w-64 max-h-[70%] overflow-y-auto rounded-2xl border border-m-surface-border bg-m-surface-base shadow-2xl p-2 space-y-1 mny-custom-scrollbar"
+      >
+        <button
+          type="button"
+          class="mny-btn-lime w-full"
+          @click="fabAberto = false; showCreate = true"
+        >+ Novo lançamento</button>
+        <template v-for="item in navMobile" :key="item.to">
+          <MoneyLink
+            :to="item.to"
+            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors"
+            :class="item.filho ? 'pl-9 text-[13px]' : ''"
+            :active-class="'bg-m-accent text-white'"
+            :exact-active-class="'bg-m-accent text-white'"
+            @click="fabAberto = false"
+          >
+            <span class="shrink-0" v-html="item.icon"></span>
+            <span class="flex-1">{{ item.label }}</span>
+            <span
+              v-if="item.label === 'Registro por voz' && voicePending > 0"
+              class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-m-lime text-m-lime-fg"
+            >{{ voicePending }}</span>
+          </MoneyLink>
+        </template>
+        <button
+          type="button"
+          class="mny-btn-ghost w-full"
+          @click="fabAberto = false; showCsv = true"
+        >Importar CSV</button>
+      </div>
+    </template>
     <button
       type="button"
-      class="md:hidden absolute right-4 bottom-4 z-20 w-14 h-14 rounded-full mny-btn-lime shadow-xl flex items-center justify-center text-3xl leading-none"
-      aria-label="Novo lançamento"
-      @click="showCreate = true"
+      class="md:hidden absolute right-4 bottom-4 z-30 w-14 h-14 rounded-full mny-btn-lime shadow-xl flex items-center justify-center text-3xl leading-none transition-transform"
+      :class="fabAberto ? 'rotate-45' : ''"
+      :aria-label="fabAberto ? 'Fechar menu' : 'Menu do financeiro'"
+      :aria-expanded="fabAberto"
+      @click="fabAberto = !fabAberto"
     >+</button>
 
     <NewTransactionModal v-model:open="showCreate" />
