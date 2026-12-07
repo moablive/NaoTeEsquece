@@ -247,23 +247,31 @@
         <Bars3Icon class="w-5 h-5" />
       </button>
 
-      <!-- Search fake bar + view switcher -->
-      <div class="absolute top-4 right-4 flex items-center gap-2 sm:gap-4 z-30">
+      <!-- Cápsula única do topo: busca da visão + seletor de módulos juntos. As buscas (daqui e as teleportadas para o
+           #busca-slot) perdem o fundo/borda próprios e o selo da visão: quem manda é a cápsula, e o módulo ativo aparece
+           destacado nos ícones à direita. -->
+      <div
+        class="absolute top-4 right-4 z-30 flex items-center h-10 rounded-full bg-[var(--bg-hover)] border border-white/5 pl-3 pr-1 gap-1
+               focus-within:border-[var(--accent)] transition-colors
+               [&_label]:!bg-transparent [&_label]:!border-transparent [&_label]:pl-0 [&_label>span]:hidden"
+      >
+        <MagnifyingGlassIcon v-if="viewMode !== 'money'" class="w-4 h-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
         <BuscaPilula
           v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'"
           v-model="tasksStore.searchQuery"
           :icone="iconeDaVisao"
           placeholder="Buscar tarefas"
         />
-        <!-- Destino da busca das outras visões (calendário, notas, e-mail): todas ficam aqui, à esquerda dos seletores. -->
+        <!-- Destino da busca das outras visões (calendário, notas, e-mail). -->
         <div id="busca-slot" class="flex items-center"></div>
-        <div class="max-md:hidden flex items-center bg-[var(--bg-hover)] rounded-md border border-white/5 p-0.5">
+        <span v-if="viewMode !== 'money'" class="max-md:hidden w-px h-5 bg-white/10 mx-1 shrink-0" aria-hidden="true"></span>
+        <div class="max-md:hidden flex items-center gap-0.5">
           <button
             v-for="mode in viewModes"
             :key="mode.id"
             @click="viewMode = mode.id"
-            class="p-1.5 rounded transition-colors"
-            :class="viewMode === mode.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--muted)] hover:text-[var(--text)]'"
+            class="w-8 h-8 grid place-items-center rounded-full transition-colors"
+            :class="viewMode === mode.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'"
             :title="mode.label"
           >
             <component :is="mode.icon" class="w-4 h-4" />
@@ -738,7 +746,7 @@ import SettingsModal from '@/components/SettingsModal.vue';
 import BarraPerfil from '@/components/BarraPerfil.vue';
 import VersionBadge from '@/components/VersionBadge.vue';
 import { pedirMenuNotas } from '@/composables/useMenuNotas';
-import { EllipsisHorizontalIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon } from '@heroicons/vue/24/outline';
+import { EllipsisHorizontalIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
 import '@/composables/useTheme'; // aplica o tema salvo já no carregamento
 import { setAppBadge } from '@/composables/useAppBadge';
 
