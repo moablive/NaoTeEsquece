@@ -423,8 +423,54 @@
         <component :is="mode.icon" class="w-6 h-6" />
         <span class="text-[10px] font-medium leading-none truncate max-w-full px-0.5">{{ mode.curto }}</span>
       </button>
+      <button
+        type="button"
+        class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 pt-2 pb-1.5 text-[var(--muted)]"
+        :class="{ '!text-[var(--accent)]': isMaisOpen }"
+        aria-label="Mais opções"
+        :aria-expanded="isMaisOpen"
+        @click="isMaisOpen = !isMaisOpen"
+      >
+        <EllipsisHorizontalIcon class="w-6 h-6" />
+        <span class="text-[10px] font-medium leading-none">Mais</span>
+      </button>
     </nav>
-    <BarraPerfil :notas="viewMode === 'notes'" @settings="isSettingsOpen = true" @logout="logout" />
+
+    <!-- "Mais" no celular: versão/reload, configurações, sair e o menu das notas (a BarraPerfil só existe no desktop) -->
+    <template v-if="isMaisOpen">
+      <div class="md:hidden fixed inset-0 z-[55]" @click="isMaisOpen = false"></div>
+      <div
+        class="md:hidden fixed right-2 z-[56] w-64 bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl shadow-2xl p-2 space-y-1"
+        style="bottom: calc(4rem + env(safe-area-inset-bottom))"
+      >
+        <button
+          v-if="viewMode === 'notes'"
+          type="button"
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] text-[var(--text)] hover:bg-[var(--bg-hover)]"
+          @click="pedirMenuNotas(); isMaisOpen = false"
+        >
+          <Bars3Icon class="w-5 h-5 text-[var(--muted)]" /> Menu das notas
+        </button>
+        <button
+          type="button"
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] text-[var(--text)] hover:bg-[var(--bg-hover)]"
+          @click="isSettingsOpen = true; isMaisOpen = false"
+        >
+          <Cog6ToothIcon class="w-5 h-5 text-[var(--muted)]" /> Configurações
+        </button>
+        <button
+          type="button"
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] text-[#ff3b30] hover:bg-[var(--bg-hover)]"
+          @click="isMaisOpen = false; logout()"
+        >
+          <ArrowRightOnRectangleIcon class="w-5 h-5" /> Sair
+        </button>
+        <div class="border-t border-[var(--border)] pt-2 px-2 pb-1">
+          <VersionBadge embutido />
+        </div>
+      </div>
+    </template>
+    <BarraPerfil class="max-md:hidden" :notas="viewMode === 'notes'" @settings="isSettingsOpen = true" @logout="logout" />
   </div>
 
   <!-- Add Group Modal -->
@@ -690,6 +736,9 @@ import TaskDetailsPanel from '@/components/TaskDetailsPanel.vue';
 
 import SettingsModal from '@/components/SettingsModal.vue';
 import BarraPerfil from '@/components/BarraPerfil.vue';
+import VersionBadge from '@/components/VersionBadge.vue';
+import { pedirMenuNotas } from '@/composables/useMenuNotas';
+import { EllipsisHorizontalIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon } from '@heroicons/vue/24/outline';
 import '@/composables/useTheme'; // aplica o tema salvo já no carregamento
 import { setAppBadge } from '@/composables/useAppBadge';
 
@@ -756,6 +805,7 @@ const handleIconUpload = (event: Event) => {
 };
 
 const isSettingsOpen = ref(false);
+const isMaisOpen = ref(false);
 const isSidebarOpen = ref(false);
 const isSidebarMinimized = ref(localStorage.getItem('todo_sidebar_minimized') === 'true');
 const toggleSidebar = () => {
