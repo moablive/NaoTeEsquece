@@ -1,11 +1,20 @@
 <template>
-  <div class="notas-root h-full w-full bg-[var(--bg)] text-[var(--text)] flex overflow-hidden font-sans">
+  <div class="notas-root relative h-full w-full bg-[var(--bg)] text-[var(--text)] flex overflow-hidden font-sans">
     <!-- Backdrop (mobile) -->
     <div
       v-if="isSidebarOpen"
       class="fixed inset-0 bg-black/60 z-40 md:hidden"
       @click="isSidebarOpen = false"
     ></div>
+
+    <!-- Celular: botão + para criar nota (fora do editor, para não cobrir o texto) -->
+    <button
+      v-if="!notesStore.activeNote && viewMode !== 'trash' && !isSidebarOpen"
+      type="button"
+      class="md:hidden absolute right-4 bottom-4 z-30 w-14 h-14 rounded-full bg-[var(--accent)] text-white shadow-xl grid place-items-center text-3xl leading-none"
+      aria-label="Nova nota"
+      @click="createNote"
+    >+</button>
 
     <!-- Sidebar (Note Tree) -->
     <aside
@@ -280,8 +289,9 @@
         <div class="flex-1 flex flex-col min-w-0 bg-[var(--bg)]" v-else-if="notesStore.activeNote">
            <div class="h-12 border-b border-[var(--border-soft)] flex items-center justify-between pl-4 pr-4 md:pr-40 shrink-0">
               <button class="md:hidden text-[var(--accent)] text-[14px] font-medium" @click="notesStore.setActiveNote(null)">
-                 &larr; Back
+                 &larr; Voltar
               </button>
+              <button class="md:hidden ml-3 px-2.5 py-1 rounded-lg bg-[var(--accent)] text-white text-[13px] font-semibold" @click="createNote">+ Nota</button>
               
               <!-- Breadcrumbs -->
               <div class="hidden md:flex items-center gap-1 text-[13px] text-[var(--muted)] truncate max-w-[60%]">
@@ -447,6 +457,11 @@
         <div class="flex-1 flex flex-col items-center justify-center min-w-0 bg-[var(--bg)]" v-else>
            <DocumentTextIcon class="w-16 h-16 text-[var(--border-soft)] mb-4" />
            <p class="text-[var(--muted)] text-[15px]">Select a note or create a new one.</p>
+           <!-- Celular: a árvore de páginas é uma gaveta; sem estes botões não havia como abrir uma nota nem criar. -->
+           <div class="md:hidden mt-6 flex flex-col gap-3 w-56">
+             <button type="button" class="h-11 rounded-xl bg-[var(--accent)] text-white text-[14px] font-semibold" @click="createNote">+ Nova nota</button>
+             <button type="button" class="h-11 rounded-xl bg-[var(--bg-hover)] text-[var(--text)] text-[14px] font-medium" @click="isSidebarOpen = true">Abrir páginas</button>
+           </div>
         </div>
 
         <!-- Graph Right Panel -->

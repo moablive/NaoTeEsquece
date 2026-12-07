@@ -1,5 +1,20 @@
 <template>
   <div class="tiptap-editor-wrapper">
+    <!-- Celular: sem mouse nem "/" fácil, a formatação vem desta barra (colada no topo da área que rola).
+         mousedown.prevent mantém o foco (e o teclado) no texto ao tocar. -->
+    <div v-if="editor" class="md:hidden sticky top-0 z-20 -mx-2 mb-3 px-2 py-1.5 flex gap-1 overflow-x-auto bg-[var(--bg)] border-b border-[var(--border-soft)]" role="toolbar" aria-label="Formatação">
+      <button
+        v-for="b in barra"
+        :key="b.id"
+        type="button"
+        class="shrink-0 min-w-9 h-9 px-2 rounded-lg text-[14px] font-semibold grid place-items-center transition-colors"
+        :class="b.ativo?.() ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-hover)] text-[var(--text)]'"
+        :aria-label="b.rotulo"
+        :title="b.rotulo"
+        @mousedown.prevent
+        @click="b.acao()"
+      >{{ b.texto }}</button>
+    </div>
     <editor-content :editor="editor" class="prose max-w-none focus:outline-none" />
   </div>
 </template>
@@ -309,6 +324,23 @@ const editor = useEditor({
     emit('blur');
   },
 });
+
+// Barra de formatação do celular (o desktop usa "/" e o menu de blocos).
+type BotaoBarra = { id: string; texto: string; rotulo: string; acao: () => void; ativo?: () => boolean };
+const barra: BotaoBarra[] = [
+  { id: 'bold', texto: 'B', rotulo: 'Negrito', acao: () => editor.value?.chain().focus().toggleBold().run(), ativo: () => !!editor.value?.isActive('bold') },
+  { id: 'italic', texto: 'I', rotulo: 'Itálico', acao: () => editor.value?.chain().focus().toggleItalic().run(), ativo: () => !!editor.value?.isActive('italic') },
+  { id: 'h1', texto: 'H1', rotulo: 'Título 1', acao: () => editor.value?.chain().focus().toggleHeading({ level: 1 }).run(), ativo: () => !!editor.value?.isActive('heading', { level: 1 }) },
+  { id: 'h2', texto: 'H2', rotulo: 'Título 2', acao: () => editor.value?.chain().focus().toggleHeading({ level: 2 }).run(), ativo: () => !!editor.value?.isActive('heading', { level: 2 }) },
+  { id: 'ul', texto: '•', rotulo: 'Lista', acao: () => editor.value?.chain().focus().toggleBulletList().run(), ativo: () => !!editor.value?.isActive('bulletList') },
+  { id: 'ol', texto: '1.', rotulo: 'Lista numerada', acao: () => editor.value?.chain().focus().toggleOrderedList().run(), ativo: () => !!editor.value?.isActive('orderedList') },
+  { id: 'task', texto: '☑', rotulo: 'Lista de tarefas', acao: () => editor.value?.chain().focus().toggleTaskList().run(), ativo: () => !!editor.value?.isActive('taskList') },
+  { id: 'quote', texto: '❝', rotulo: 'Citação', acao: () => editor.value?.chain().focus().toggleBlockquote().run(), ativo: () => !!editor.value?.isActive('blockquote') },
+  { id: 'code', texto: '</>', rotulo: 'Bloco de código', acao: () => editor.value?.chain().focus().toggleCodeBlock().run(), ativo: () => !!editor.value?.isActive('codeBlock') },
+  { id: 'slash', texto: '/', rotulo: 'Mais blocos', acao: () => editor.value?.chain().focus().insertContent('/').run() },
+  { id: 'undo', texto: '↶', rotulo: 'Desfazer', acao: () => editor.value?.chain().focus().undo().run() },
+  { id: 'redo', texto: '↷', rotulo: 'Refazer', acao: () => editor.value?.chain().focus().redo().run() },
+];
 
 watch(() => props.modelValue, (value) => {
   const isSame = editor.value?.getHTML() === value;
