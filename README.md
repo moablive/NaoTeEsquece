@@ -696,9 +696,9 @@ Para expor o TodoAPP via Cloudflare Tunnel, adicione a seguinte entrada na confi
 
 | Campo | Valor |
 | ----- | ----- |
-| **Subdomain** | `todo` (ou o desejado) |
+| **Subdomain** | `naoteesquece` (ou o desejado) |
 | **Domain** | `astralwavelabel.com` |
-| **URL completa** | `todo.astralwavelabel.com` |
+| **URL completa** | `naoteesquece.astralwavelabel.com` |
 | **Service** | `http://naoteesquece_frontend:80` |
 | **Type** | `HTTP` |
 

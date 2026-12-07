@@ -109,7 +109,7 @@ async fn autenticar(app: &App, chat: ChatId, tg: i64) -> Result<bool> {
     app.html(
         chat,
         "🔒 <b>Este bot precisa da sua conta do Não Te Esquece.</b>\n\n\
-         Abra <b>https://todo.astralwavelabel.com</b> no navegador, entre na sua conta e use \
+         Abra <b>https://naoteesquece.astralwavelabel.com</b> no navegador, entre na sua conta e use \
          <b>Configurações → Vincular Telegram</b>. O link que aparecer abre esta \
          conversa e conclui sozinho.\n\n\
          <i>Senha e código do autenticador nunca são digitados aqui.</i>",

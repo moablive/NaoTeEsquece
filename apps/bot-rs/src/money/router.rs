@@ -15,7 +15,7 @@ use crate::money::scenes::{self, Kind, MD, is_command};
 use crate::money::ui::{self, BTN_DINHEIRO, BTN_VOLTAR, cb};
 
 /// Endereço público do link de compartilhamento de categoria.
-const URL_COMPARTILHAR: &str = "https://todo.astralwavelabel.com/share";
+const URL_COMPARTILHAR: &str = "https://naoteesquece.astralwavelabel.com/share";
 
 /// Botões do teclado principal do Todo (`App::menu`): tocar num deles tira o chat de uma cena financeira.
 const BOTOES_DO_TODO: [&str; 11] = [
@@ -285,7 +285,7 @@ mod tests {
     #[test]
     fn compartilhamento() {
         let (t, wa) = montar_compartilhamento("tok", "senha1");
-        assert!(t.ends_with("🔗 https://todo.astralwavelabel.com/share/tok\n🔑 Senha: senha1"));
+        assert!(t.ends_with("🔗 https://naoteesquece.astralwavelabel.com/share/tok\n🔑 Senha: senha1"));
         assert!(!t.contains("money.astralwavelabel.com"));
         assert!(wa.starts_with("https://api.whatsapp.com/send?text=Confira%20as%20movimenta%C3%A7%C3%B5es"));
     }
