@@ -412,6 +412,8 @@
             Carregando link de exportação...
           </div>
 
+          <MeuPlano />
+
           <h2 class="text-lg font-bold text-[var(--text)] mb-4 flex items-center gap-2"><ShieldCheckIcon class="w-5 h-5 text-[var(--muted)]" /> Segurança</h2>
           <!-- Verificação em duas etapas por aplicativo autenticador (opcional). Variáveis do app -> componente. -->
           <div class="mb-8" style="--surface: var(--bg-card); --text-secondary: var(--muted)">
@@ -513,6 +515,7 @@ import {
 } from '@heroicons/vue/24/outline';
 import ToggleSwitch from './ToggleSwitch.vue';
 import TelegramLinkCard from './TelegramLinkCard.vue';
+import MeuPlano from './MeuPlano.vue';
 import SegurancaConta from './SegurancaConta.vue';
 import { useFotoPerfil, emailDoToken, inicialDaConta } from '@/composables/useFotoPerfil';
 import type { NoteReminderSettingsDto } from '@/types/notes';

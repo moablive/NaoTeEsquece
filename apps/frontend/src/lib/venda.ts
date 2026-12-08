@@ -25,6 +25,35 @@ export interface DadosCliente {
   afiliado?: string | null;
 }
 
+const HUB_API = (import.meta.env.VITE_LOGINHUB_API_URL as string) || 'https://loginhub.astralwavelabel.com/api';
+const APP_ID = (import.meta.env.VITE_LOGINHUB_APP_ID as string) || '4';
+
+async function chamar<T>(url: string, init?: RequestInit): Promise<T> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(url, init);
+  } catch {
+    throw new ErroDeVenda('Sem conexão. Confira a internet e tente de novo.', 0);
+  }
+  const corpo = (await resposta.json().catch(() => ({}))) as { message?: string } & T;
+  if (!resposta.ok) throw new ErroDeVenda(corpo.message || 'Não foi possível concluir. Tente de novo.', resposta.status);
+  return corpo;
+}
+
+/** Abre o checkout no Mercado Pago (quem vende é o LoginHUB; o preço sai do banco dele). Devolve a página de pagamento. */
+export async function iniciarCheckout(d: { nome: string; email: string; telefone?: string; modulos: ModuloId[]; ciclo: Ciclo; afiliado?: string | null }): Promise<{ url: string; ref: string }> {
+  return chamar(`${HUB_API}/venda/apps/${APP_ID}/assinar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nome: d.nome, email: d.email, telefone: d.telefone, modulos: d.modulos, ciclo: d.ciclo, ref: d.afiliado ?? undefined }),
+  });
+}
+
+/** Volta do pagamento: o cartão já entrou? */
+export async function confirmarPedido(ref: string): Promise<{ status: string; email: string; acesso_liberado: boolean }> {
+  return chamar(`${HUB_API}/venda/assinaturas/${encodeURIComponent(ref)}`);
+}
+
 export async function salvarCliente(dados: DadosCliente): Promise<void> {
   let resposta: Response;
   try {

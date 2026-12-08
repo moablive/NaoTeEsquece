@@ -13,7 +13,7 @@ import {
   type Ciclo,
   type ModuloId,
 } from '../lib/planos';
-import { documentoValido, ErroDeVenda, salvarCliente } from '../lib/venda';
+import { documentoValido, ErroDeVenda, iniciarCheckout, salvarCliente } from '../lib/venda';
 
 const route = useRoute();
 const ciclo = ref<Ciclo>('mensal');
@@ -57,7 +57,17 @@ async function enviar() {
       ciclo: ciclo.value,
       afiliado,
     });
+    // O cadastro (com CPF/CNPJ) já ficou guardado; o pagamento abre no Mercado Pago e a conta nasce quando o cartão for autorizado.
+    const { url } = await iniciarCheckout({
+      nome: form.value.nome,
+      email: form.value.email,
+      telefone: form.value.telefone || undefined,
+      modulos: marcados.value,
+      ciclo: ciclo.value,
+      afiliado,
+    });
     enviado.value = true;
+    window.location.href = url;
   } catch (e) {
     erro.value = e instanceof ErroDeVenda ? e.message : 'Não foi possível concluir. Tente de novo.';
   } finally {
@@ -66,7 +76,7 @@ async function enviar() {
 }
 
 const FAQ = [
-  ['Posso trocar de plano depois?', 'Pode. Some um módulo quando precisar ou passe para o Completo. O valor é ajustado na próxima cobrança.'],
+  ['Posso trocar de plano depois?', 'Pode. Em Configurações → Meu plano você escolhe os novos módulos, paga no Mercado Pago e o plano anterior é cancelado sozinho.'],
   ['O bot do Telegram vale para todos os módulos?', 'Sim, é o mesmo bot. Cada módulo libera os comandos dele: tarefas, notas, e-mail e dinheiro.'],
   ['Preciso instalar alguma coisa?', 'Não. Abra no navegador. Se quiser, instale como app no celular ou no computador, direto pelo aviso do site.'],
   ['E se eu cancelar?', 'Você mantém o acesso até o fim do período pago e pode exportar os seus dados.'],
@@ -161,11 +171,11 @@ const FAQ = [
           <label for="c-doc">CPF ou CNPJ<input id="c-doc" v-model="form.documento" required inputmode="numeric" autocomplete="off" /></label>
         </div>
         <p v-if="erro" class="erro" role="alert">{{ erro }}</p>
-        <button type="submit" class="btn grande" :disabled="enviando">{{ enviando ? 'Enviando…' : 'Enviar cadastro' }}</button>
+        <button type="submit" class="btn grande" :disabled="enviando">{{ enviando ? 'Abrindo o pagamento…' : 'Ir para o pagamento' }}</button>
       </form>
       <div v-if="enviado" id="cadastro" class="cadastro ok" role="status">
-        <h3>Cadastro recebido</h3>
-        <p>Obrigado, {{ form.nome.split(' ')[0] }}. Vamos enviar para {{ form.email }} o link de pagamento do plano {{ nomesMarcados }}. O acesso é liberado assim que o pagamento for confirmado.</p>
+        <h3>Abrindo o pagamento…</h3>
+        <p>{{ form.nome.split(' ')[0] }}, você será levado ao Mercado Pago para cadastrar o cartão do plano {{ nomesMarcados }}. O acesso é liberado assim que o cartão for autorizado, e o link para criar a senha chega em {{ form.email }}.</p>
       </div>
     </section>
 

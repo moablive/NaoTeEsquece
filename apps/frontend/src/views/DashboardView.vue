@@ -296,7 +296,7 @@
         <div class="max-w-sm">
           <h2 class="text-xl font-semibold mb-2">Sua conta ainda não tem um plano</h2>
           <p class="text-sm text-[var(--muted)] mb-5">Escolha os módulos que você quer usar para liberar o app e o bot do Telegram.</p>
-          <a href="/assine" class="inline-block px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-sm font-medium">Ver planos</a>
+          <button type="button" class="inline-block px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-sm font-medium" @click="isSettingsOpen = true">Escolher meu plano</button>
         </div>
       </div>
 

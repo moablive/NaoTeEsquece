@@ -7,7 +7,7 @@ use axum::extract::{Path, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
-use axum::routing::{get, put};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -52,7 +52,86 @@ pub async fn exigir(
 
 /// `GET /api/user/modulos`: o app esconde as telas que não estão aqui.
 pub fn user_router() -> Router<AppState> {
-    Router::new().route("/modulos", get(meus))
+    Router::new()
+        .route("/modulos", get(meus))
+        .route("/plano", get(plano))
+        .route("/plano/trocar", post(trocar))
+        .route("/plano/cancelar", post(cancelar))
+}
+
+/// Chamada de serviço ao hub (dono da venda): `/venda/servico/apps/{app}/usuarios/{id}/{rota}`, com a chave de serviço.
+async fn hub(
+    st: &AppState,
+    metodo: reqwest::Method,
+    user: &AuthUser,
+    rota: &str,
+    corpo: Option<Value>,
+) -> ApiResult<Value> {
+    let Some(chave) = st.config.bot_service_key.as_deref() else {
+        return Err(ApiError::with_message(StatusCode::SERVICE_UNAVAILABLE, "venda_indisponivel", "Venda indisponível no momento."));
+    };
+    let url = format!(
+        "{}/venda/servico/apps/{}/usuarios/{}/{rota}",
+        st.config.loginhub_api_url.trim_end_matches('/'),
+        st.config.loginhub_app_id,
+        user.login_hub_id
+    );
+    let mut req = st.http.request(metodo, url).header("x-api-key", chave);
+    if let Some(c) = corpo {
+        req = req.json(&c);
+    }
+    let resp = req.send().await?;
+    let status = resp.status();
+    let json: Value = resp.json().await.unwrap_or(Value::Null);
+    if !status.is_success() {
+        let msg = json.get("message").and_then(Value::as_str).unwrap_or("Não foi possível concluir. Tente de novo.");
+        let code = StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+        return Err(ApiError::with_message(if code == StatusCode::UNAUTHORIZED { StatusCode::BAD_GATEWAY } else { code }, "venda_erro", msg));
+    }
+    Ok(json)
+}
+
+/// `GET /api/user/plano`: módulos que valem agora, até quando, e a assinatura (valor, ciclo, próxima cobrança) vinda do hub.
+async fn plano(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Value>> {
+    let linha: Option<(Vec<String>, bool, Option<chrono::DateTime<chrono::Utc>>, String)> =
+        sqlx::query_as("SELECT modulos, ativo, ate, origem FROM user_modulos WHERE loginhub_id = $1")
+            .bind(i32::try_from(user.login_hub_id).unwrap_or(i32::MAX))
+            .fetch_optional(&st.db)
+            .await?;
+    let (contratados, ativo, ate, origem) = linha.unwrap_or_default();
+    let vigentes = do_usuario(&st.db, user.login_hub_id).await?;
+    // O hub só sabe de quem comprou; falha dele não derruba a tela.
+    let assinatura = hub(&st, reqwest::Method::GET, &user, "plano", None).await.ok().and_then(|v| v.get("assinatura").cloned());
+    Ok(Json(json!({
+        "modulos": vigentes,
+        "contratados": contratados,
+        "ativo": ativo,
+        "ate": ate,
+        "origem": origem,
+        "assinatura": assinatura,
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+struct Troca {
+    modulos: Vec<String>,
+    ciclo: Option<String>,
+}
+
+/// `POST /api/user/plano/trocar`: checkout novo no Mercado Pago; a assinatura antiga só cai quando a nova ativar.
+async fn trocar(State(st): State<AppState>, user: AuthUser, ValidJson(b): ValidJson<Troca>) -> ApiResult<Json<Value>> {
+    if b.modulos.is_empty() || b.modulos.iter().any(|m| !TODOS.contains(&m.as_str())) {
+        return Err(ApiError::bad_request("escolha ao menos um módulo válido"));
+    }
+    let ciclo = if b.ciclo.as_deref() == Some("anual") { "anual" } else { "mensal" };
+    let r = hub(&st, reqwest::Method::POST, &user, "trocar", Some(json!({ "modulos": b.modulos, "ciclo": ciclo }))).await?;
+    Ok(Json(json!({ "url": r.get("url").cloned().unwrap_or(Value::Null) })))
+}
+
+/// `POST /api/user/plano/cancelar`: para de cobrar; os módulos valem até o fim do período já pago.
+async fn cancelar(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Value>> {
+    hub(&st, reqwest::Method::POST, &user, "cancelar", Some(json!({}))).await?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 async fn meus(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Value>> {

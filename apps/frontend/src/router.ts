@@ -39,6 +39,13 @@ const router = createRouter({
       meta: { public: true, semSessao: true },
     },
     {
+      // Volta do Mercado Pago (back_url do checkout do hub: /assine/obrigado?pedido=<ref>).
+      path: '/assine/obrigado',
+      name: 'assine-obrigado',
+      component: () => import('./views/ObrigadoView.vue'),
+      meta: { public: true, semSessao: true },
+    },
+    {
       path: '/',
       name: 'dashboard',
       component: () => import('./views/DashboardView.vue'),
