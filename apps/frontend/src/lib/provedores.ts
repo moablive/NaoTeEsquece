@@ -51,7 +51,8 @@ export const PROVEDORES: Provedor[] = [
     dominios: ['yahoo.com', 'yahoo.com.br', 'ymail.com'],
     imapHost: 'imap.mail.yahoo.com',
     imapPort: 993,
-    dica: 'Crie uma senha de app em Segurança da conta Yahoo e use no lugar da senha normal.',
+    dica: 'O Yahoo não aceita a senha normal aqui. Em Segurança da conta, na parte "Conexões externas", crie uma senha de app e use no lugar da senha normal. Ela não aparece de novo: copie na hora.',
+    link: { texto: 'Criar senha de app no Yahoo', url: 'https://login.yahoo.com/account/security' },
   },
   {
     id: 'icloud',
@@ -60,7 +61,8 @@ export const PROVEDORES: Provedor[] = [
     dominios: ['icloud.com', 'me.com', 'mac.com'],
     imapHost: 'imap.mail.me.com',
     imapPort: 993,
-    dica: 'Gere uma senha específica de app em appleid.apple.com → Segurança e use no lugar da senha do Apple ID.',
+    dica: 'A Apple não aceita a senha do Apple ID aqui. A conta precisa ter a verificação em duas etapas; em Login e segurança, crie uma senha específica de app e use no lugar da senha normal. Trocar a senha do Apple ID cancela todas elas.',
+    link: { texto: 'Criar senha de app na Apple', url: 'https://account.apple.com/account/manage' },
   },
   {
     id: 'hostinger',
@@ -78,7 +80,7 @@ export const PROVEDORES: Provedor[] = [
     dominios: [],
     imapHost: 'imap.titan.email',
     imapPort: 993,
-    dica: 'Use o e-mail completo e a senha da caixa Titan.',
+    dica: 'Use o e-mail completo e a senha da caixa Titan. Se a caixa tiver verificação em duas etapas, crie uma senha de aplicativo no webmail da Titan (Configurações → Preferências → Conta e segurança → Segurança e acesso); se a sua não oferecer, é preciso desligar a verificação em duas etapas dessa caixa.',
   },
   {
     id: 'zoho',
@@ -87,7 +89,8 @@ export const PROVEDORES: Provedor[] = [
     dominios: ['zoho.com', 'zohomail.com'],
     imapHost: 'imap.zoho.com',
     imapPort: 993,
-    dica: 'Ative o acesso IMAP nas configurações do Zoho Mail. Contas de outra região usam outro servidor (ex.: imap.zoho.eu): ajuste abaixo.',
+    dica: 'Ative o acesso IMAP nas configurações do Zoho Mail. Se a conta usa verificação em duas etapas, a senha normal não funciona: crie uma senha de aplicativo e use no lugar. Contas de outra região usam outro servidor (ex.: imap.zoho.eu): ajuste abaixo.',
+    link: { texto: 'Criar senha de aplicativo no Zoho', url: 'https://accounts.zoho.com/home#security/app_password' },
   },
   {
     id: 'uol',
