@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use teloxide::prelude::*;
-use teloxide::types::{CallbackQuery, ChatId, Message, Update, UpdateKind};
+use teloxide::types::{CallbackQuery, ChatId, InlineKeyboardButton, InlineKeyboardMarkup, Message, Update, UpdateKind};
 
 use crate::app::App;
 use crate::wizard::{self, Cena, Entrada};
@@ -81,6 +81,48 @@ async fn vincular(app: &App, msg: &Message, passe: &str, tg: i64) -> Result<()> 
     Ok(())
 }
 
+const URL_APP: &str = "https://naoteesquece.astralwavelabel.com";
+
+const TEXTO_SEM_VINCULO: &str = "🔒 <b>Este bot precisa da sua conta do Não Te Esquece.</b>\n\n\
+     1. Abra <b>https://naoteesquece.astralwavelabel.com</b> e entre na sua conta (ou assine em <b>/assine</b>).\n\
+     2. Vá em <b>Configurações → Vincular Telegram</b>.\n\
+     3. Toque no link que aparecer: ele abre esta conversa e conclui sozinho.\n\n\
+     Depois, <b>👤 Minha Conta</b> mostra o seu plano e a validade.\n\
+     <i>Senha e código do autenticador nunca são digitados aqui.</i>";
+
+/// "👤 Minha Conta": o login (vínculo feito no app, com 2FA) e a situação da assinatura. Vale para quem ainda não vinculou.
+async fn minha_conta(app: &App, chat: ChatId, tg: i64) -> Result<()> {
+    let conta = match app.db.conta_por_telegram(&tg.to_string()).await {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::error!("[conta] erro ao consultar a conta: {e:#}");
+            app.plain(chat, "⚠️ Erro interno. Tente novamente em instantes.").await?;
+            return Ok(());
+        }
+    };
+    let Some(conta) = conta else {
+        app.html_menu(chat, TEXTO_SEM_VINCULO).await?;
+        return Ok(());
+    };
+    app.marcar_vinculado(&tg.to_string());
+
+    let nome = match app.db.reminder_settings(&conta.id.to_string()).await {
+        Ok(s) => s.display_name.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(str::to_string),
+        Err(_) => None,
+    };
+    let texto = plano::texto_da_conta(&conta, nome.as_deref(), chrono::Utc::now());
+    let url = |s: &str| reqwest::Url::parse(s).ok();
+    let mut botoes = Vec::new();
+    if let Some(u) = url(URL_APP) {
+        botoes.push(InlineKeyboardButton::url("🌐 Abrir o app", u));
+    }
+    if let Some(u) = url(&format!("{URL_APP}/assine")) {
+        botoes.push(InlineKeyboardButton::url("💳 Ver planos", u));
+    }
+    app.html_inline(chat, &texto, InlineKeyboardMarkup::new(vec![botoes])).await?;
+    Ok(())
+}
+
 /// Vale quem tem a conta do LoginHub vinculada a este Telegram. O vínculo nasce
 /// no app, com 2FA cumprido — nunca por senha digitada no chat.
 ///
@@ -106,15 +148,7 @@ async fn autenticar(app: &App, chat: ChatId, tg: i64) -> Result<bool> {
         }
     }
 
-    app.html(
-        chat,
-        "🔒 <b>Este bot precisa da sua conta do Não Te Esquece.</b>\n\n\
-         Abra <b>https://naoteesquece.astralwavelabel.com</b> no navegador, entre na sua conta e use \
-         <b>Configurações → Vincular Telegram</b>. O link que aparecer abre esta \
-         conversa e conclui sozinho.\n\n\
-         <i>Senha e código do autenticador nunca são digitados aqui.</i>",
-    )
-    .await?;
+    app.html_menu(chat, TEXTO_SEM_VINCULO).await?;
     Ok(false)
 }
 
@@ -130,6 +164,15 @@ async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
 
     if !msg.chat.is_private() {
         return Ok(()); // bot é de uso privado
+    }
+    // Minha Conta vem antes da autenticação: é por ela que quem ainda não vinculou descobre como entrar.
+    let primeira = texto.split_whitespace().next().unwrap_or("");
+    let primeira = primeira.split('@').next().unwrap_or(primeira);
+    if texto == plano::BTN_CONTA || primeira == "/conta" {
+        app.leave_wizard(chat.0);
+        app.money.take_scene(chat.0);
+        app.money.desarmar_voz(chat.0);
+        return minha_conta(app, chat, tg).await;
     }
     if !autenticar(app, chat, tg).await? {
         return Ok(());
@@ -149,7 +192,7 @@ async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
     if comando_do_plano != "/start" && modulos.is_empty() {
         app.leave_wizard(chat.0);
         app.money.take_scene(chat.0);
-        app.html(chat, plano::AVISO_SEM_PLANO).await?;
+        app.html_menu(chat, plano::AVISO_SEM_PLANO).await?;
         return Ok(());
     }
     if let Some(exigido) = plano::modulo_do_texto(&texto, comando_do_plano)
@@ -166,6 +209,29 @@ async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
     }
     if !plano::tem(&modulos, plano::TAREFAS) {
         app.leave_wizard(chat.0);
+    }
+
+    // Navegação: entrar num módulo abre o teclado dele; "Menu principal" volta. Abandona qualquer fluxo aberto.
+    if plano::eh_navegacao(&texto) {
+        app.leave_wizard(chat.0);
+        app.money.take_scene(chat.0);
+        app.money.desarmar_voz(chat.0);
+        let modulo = match texto.as_str() {
+            plano::BTN_TAREFAS => Some(plano::TAREFAS),
+            plano::BTN_NOTAS => Some(plano::NOTAS),
+            plano::BTN_EMAIL => Some(plano::EMAIL),
+            _ => None,
+        };
+        if let Some(m) = modulo {
+            app.abrir_submenu(chat.0, m);
+            app.html_menu(chat, plano::boas_vindas_do_modulo(m)).await?;
+            return Ok(());
+        }
+        app.fechar_submenu(chat.0);
+        if texto == plano::BTN_VOLTAR {
+            app.plain_menu(chat, "🏠 Menu principal").await?;
+            return Ok(());
+        }
     }
 
     // Financeiro (porte do bot do MoneyAPP): cenas, botões do "💰 Dinheiro", comandos e áudio armado.
@@ -218,6 +284,7 @@ async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
 }
 
 async fn start(app: &App, chat: ChatId, tg: i64) -> Result<()> {
+    app.fechar_submenu(chat.0);
     let mut nome = "Patrão".to_string();
     if let Ok(Some(user_id)) = app.user_id(tg).await
         && let Ok(s) = app.db.reminder_settings(&user_id).await
@@ -226,7 +293,7 @@ async fn start(app: &App, chat: ChatId, tg: i64) -> Result<()> {
             }
     app.plain_menu(
         chat,
-        &format!("👋 Fala, {nome}! Aqui é o seu Assistente Pessoal.\n\nO que o chefe deseja fazer agora?"),
+        &format!("👋 Fala, {nome}! Aqui é o seu Assistente Pessoal.\n\nToque em 👤 Minha Conta para ver o seu plano, ou escolha um módulo."),
     )
     .await?;
     Ok(())

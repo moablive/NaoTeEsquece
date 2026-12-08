@@ -108,6 +108,16 @@ fn lista_de_texto(v: Option<Json<Value>>) -> Vec<String> {
     }
 }
 
+/// Plano da conta vinculada (tabela `user_modulos`).
+#[derive(Debug, Clone)]
+pub struct Conta {
+    pub id: i32,
+    pub modulos: Vec<String>,
+    pub ativo: bool,
+    pub ate: Option<chrono::DateTime<chrono::Utc>>,
+    pub origem: String,
+}
+
 impl Db {
     pub async fn connect(url: &str) -> Result<Self> {
         let pool = PgPoolOptions::new()
@@ -153,6 +163,26 @@ impl Db {
         .fetch_optional(&self.pool)
         .await?;
         Ok(row.map(|r| r.try_get("modulos")).transpose()?.unwrap_or_default())
+    }
+
+    /// Conta vinculada a este Telegram e o plano que ela tem (mesmo vencido ou desligado), para a "Minha Conta".
+    pub async fn conta_por_telegram(&self, telegram_id: &str) -> Result<Option<Conta>> {
+        let row = sqlx::query(
+            "SELECT s.loginhub_id, um.modulos, um.ativo, um.ate, um.origem \
+               FROM user_settings s LEFT JOIN user_modulos um ON um.loginhub_id = s.loginhub_id \
+              WHERE s.telegram_id = $1 LIMIT 1",
+        )
+        .bind(telegram_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        let Some(r) = row else { return Ok(None) };
+        Ok(Some(Conta {
+            id: r.try_get("loginhub_id")?,
+            modulos: r.try_get::<Option<Vec<String>>, _>("modulos")?.unwrap_or_default(),
+            ativo: r.try_get::<Option<bool>, _>("ativo")?.unwrap_or(false),
+            ate: r.try_get("ate")?,
+            origem: r.try_get::<Option<String>, _>("origem")?.unwrap_or_default(),
+        }))
     }
 
     /// Dono das linhas: o `loginhub_id` vinculado a este Telegram.

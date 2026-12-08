@@ -8,7 +8,7 @@ use anyhow::Result;
 use teloxide::payloads::{EditMessageTextSetters, SendMessageSetters};
 use teloxide::prelude::*;
 use teloxide::types::{
-    ChatId, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, KeyboardMarkup, Message, MessageId,
+    ChatId, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardMarkup, Message, MessageId,
     ParseMode, ReplyMarkup,
 };
 
@@ -37,6 +37,8 @@ pub struct App {
     /// telegram_id → instante em que a entrada deixa de valer.
     linked: Mutex<HashMap<String, Instant>>,
     wizards: Mutex<HashMap<i64, Wizard>>,
+    /// chat → módulo cujo teclado está aberto (o menu principal volta quando some).
+    submenus: Mutex<HashMap<i64, &'static str>>,
     /// Um update por vez em cada chat (como a sessão do Telegraf).
     locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
 }
@@ -57,6 +59,7 @@ impl App {
             money,
             linked: Mutex::new(HashMap::new()),
             wizards: Mutex::new(HashMap::new()),
+            submenus: Mutex::new(HashMap::new()),
             locks: Mutex::new(HashMap::new()),
         }
     }
@@ -112,41 +115,26 @@ impl App {
 
     // ── teclados ───────────────────────────────────────────────────────────
 
-    /// Teclado do chat privado: só os botões dos módulos contratados (chat privado: id do chat = id do Telegram).
-    pub async fn menu_do_chat(&self, chat: ChatId) -> KeyboardMarkup {
-        let modulos = self.db.modulos_por_telegram(&chat.0.to_string()).await.unwrap_or_default();
-        self.menu(&modulos)
+    pub fn abrir_submenu(&self, chat: i64, modulo: &'static str) {
+        travar(&self.submenus).insert(chat, modulo);
     }
 
-    pub fn menu(&self, modulos: &[String]) -> KeyboardMarkup {
-        let linha = |a: &str, b: Option<&str>| {
-            let mut l = vec![KeyboardButton::new(a)];
-            if let Some(b) = b {
-                l.push(KeyboardButton::new(b));
-            }
-            l
-        };
-        let mut linhas = Vec::new();
-        if crate::plano::tem(modulos, crate::plano::TAREFAS) {
-            linhas.push(linha("✅ Concluir Tarefa", Some("📋 Listar Tarefas")));
-            linhas.push(linha("📁 Nova Lista", Some("📂 Minhas Listas")));
-            linhas.push(linha("📝 Adicionar Tarefa", Some("❌ Remover Tarefa")));
-            linhas.push(linha("🎤 Reunião por Áudio", None));
+    pub fn fechar_submenu(&self, chat: i64) {
+        travar(&self.submenus).remove(&chat);
+    }
+
+    /// Teclado do chat privado (id do chat = id do Telegram): o do módulo aberto ou o principal,
+    /// sempre só com o que a conta contratou.
+    pub async fn menu_do_chat(&self, chat: ChatId) -> KeyboardMarkup {
+        let modulos = self.db.modulos_por_telegram(&chat.0.to_string()).await.unwrap_or_default();
+        let aberto = travar(&self.submenus).get(&chat.0).copied();
+        if let Some(m) = aberto
+            && crate::plano::tem(&modulos, m)
+            && let Some(teclado) = crate::plano::menu_do_modulo(m)
+        {
+            return teclado;
         }
-        if crate::plano::tem(modulos, crate::plano::NOTAS) {
-            linhas.push(linha("📝 Minhas Notas", Some("🗂️ Meus Workspaces")));
-        }
-        if crate::plano::tem(modulos, crate::plano::EMAIL) {
-            linhas.push(linha("📧 Propostas de E-mail", Some("📬 Novos E-mails")));
-        }
-        if crate::plano::tem(modulos, crate::plano::DINHEIRO) {
-            linhas.push(linha(crate::money::ui::BTN_DINHEIRO, None));
-        }
-        if self.no_moabinhoia() {
-            linhas.push(linha(BOTAO_CASA, None));
-        }
-        // persistente: o teclado fica sempre aberto, não recolhe ao digitar.
-        KeyboardMarkup::new(linhas).resize_keyboard().persistent()
+        crate::plano::menu_principal(&modulos, self.no_moabinhoia().then_some(BOTAO_CASA))
     }
 
     // ── envio ──────────────────────────────────────────────────────────────
