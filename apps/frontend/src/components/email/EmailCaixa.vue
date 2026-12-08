@@ -52,6 +52,9 @@
             <button class="p-1 rounded text-[var(--muted)] hover:text-[var(--text)]" title="Renomear caixa" @click="comecarRenomear(a.id, a.label)">
               <PencilSquareIcon class="w-3.5 h-3.5" />
             </button>
+            <button class="p-1 rounded text-[var(--muted)] hover:text-[#ff3b30]" title="Remover caixa" @click="removerCaixa(a)">
+              <TrashIcon class="w-3.5 h-3.5" />
+            </button>
           </template>
           <span v-if="contasFechadas.has(a.id) && naoLidasDaConta(a.id)" class="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--accent)] text-white text-[10px] font-bold flex items-center justify-center">{{ naoLidasDaConta(a.id) }}</span>
         </div>
@@ -348,6 +351,22 @@ async function comecarRenomear(id: string, atual: string) {
   const el = Array.isArray(campoNome.value) ? campoNome.value[0] : campoNome.value;
   el?.focus();
   el?.select();
+}
+async function removerCaixa(a: { id: string; label: string; email: string }) {
+  const ok = await dialog.confirm({
+    title: 'Remover caixa',
+    message: `Remover "${a.label}" (${a.email})? Os e-mails copiados e as propostas dela saem do app. A caixa de verdade não é tocada.`,
+    confirmText: 'Remover',
+    tone: 'aviso',
+  });
+  if (!ok) return;
+  try {
+    if (mail.filters.accountId === a.id) await pick(null, null);
+    await mail.removeAccount(a.id);
+    await mail.fetchMessages();
+  } catch (e) {
+    openError.value = mailErrorText(e, 'Não consegui remover a caixa.');
+  }
 }
 async function salvarNome(id: string) {
   if (renomeandoId.value !== id) return;
