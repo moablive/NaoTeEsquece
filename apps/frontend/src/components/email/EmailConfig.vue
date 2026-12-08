@@ -13,16 +13,19 @@
       </div>
 
       <form v-if="showForm" class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-soft)] p-4 mb-4 space-y-3" @submit.prevent="addAccount">
-        <div class="grid grid-cols-2 gap-2">
+        <p class="text-[12px] text-[var(--muted)]">Escolha o provedor do seu e-mail</p>
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
           <button
-            v-for="p in providers"
+            v-for="p in PROVEDORES"
             :key="p.id"
             type="button"
-            class="px-3 py-2 rounded-xl text-[13px] font-medium transition-colors"
-            :class="form.provider === p.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)]'"
-            @click="form.provider = p.id"
+            class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-xl text-[12px] font-medium transition-colors border"
+            :class="form.preset === p.id ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]' : 'border-transparent bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)]'"
+            :aria-pressed="form.preset === p.id"
+            @click="escolherProvedor(p.id, true)"
           >
-            {{ p.label }}
+            <img :src="p.logo" :alt="p.nome" width="32" height="32" class="rounded-[22%]" loading="lazy" />
+            <span class="text-center leading-tight">{{ p.nome }}</span>
           </button>
         </div>
 
@@ -32,19 +35,15 @@
         </label>
         <label class="block">
           <span class="text-[12px] text-[var(--muted)]">Endereço de e-mail</span>
-          <input v-model="form.email" type="email" autocomplete="off" placeholder="voce@gmail.com" :class="inputClass" required />
+          <input v-model="form.email" type="email" autocomplete="off" :placeholder="form.provider === 'gmail' ? 'voce@gmail.com' : 'voce@seudominio.com.br'" :class="inputClass" required />
         </label>
         <label class="block">
           <span class="text-[12px] text-[var(--muted)]">{{ form.provider === 'gmail' ? 'Senha de app' : 'Senha' }}</span>
           <input v-model="form.password" type="password" autocomplete="new-password" :class="inputClass" required />
         </label>
 
-        <p v-if="form.provider === 'gmail'" class="text-[12px] text-[var(--muted)] rounded-xl bg-[var(--bg)] p-3">
-          O Gmail não aceita a senha normal aqui. Ative a verificação em duas etapas na sua conta Google, depois abra
-          <strong>myaccount.google.com/apppasswords</strong>, crie uma senha de app (16 letras) e cole acima. Ela só dá acesso ao e-mail
-          e pode ser revogada ali a qualquer hora.
-        </p>
-        <template v-else>
+        <p v-if="provedorEscolhido.dica" class="text-[12px] text-[var(--muted)] rounded-xl bg-[var(--bg)] p-3">{{ provedorEscolhido.dica }}</p>
+        <template v-if="form.provider !== 'gmail'">
           <div class="grid grid-cols-3 gap-2">
             <label class="block col-span-2">
               <span class="text-[12px] text-[var(--muted)]">Servidor IMAP</span>
@@ -89,9 +88,10 @@
           class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-soft)] p-4"
         >
           <div class="flex items-center gap-3">
+            <ProvedorLogo :conta="a" :tamanho="36" />
             <div class="min-w-0 flex-1">
               <p class="text-[14px] font-medium text-[var(--text)] truncate">{{ a.label }}</p>
-              <p class="text-[12px] text-[var(--muted)] truncate">{{ a.email }} · {{ a.provider === 'gmail' ? 'Gmail' : a.imapHost }}</p>
+              <p class="text-[12px] text-[var(--muted)] truncate">{{ a.email }} · {{ provedorDaConta(a).nome }}</p>
             </div>
             <span class="px-2 py-0.5 rounded-full text-[11px] font-medium" :class="statusClass(a)">{{ statusLabel(a) }}</span>
             <ToggleSwitch :model-value="a.enabled" @update:model-value="toggle(a, $event)" />
@@ -201,11 +201,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import ToggleSwitch from '@/components/ToggleSwitch.vue';
 import { useConfirmDialog } from '@/composables/useConfirmDialog';
 import { mailErrorText, useMailStore } from '@/stores/mail';
 import type { MailAccountDto, MailProvider, MailRuleDto, MailSettingsDto } from '@/types/mail';
+import ProvedorLogo from '@/components/email/ProvedorLogo.vue';
+import { PROVEDORES, provedorDaConta, provedorDoEmail, provedorPorId } from '@/lib/provedores';
 import { folderDepth, folderLabel, longDate } from '@/components/email/mailFormat';
 import type { MailFolderDto } from '@/types/mail';
 
@@ -215,16 +217,13 @@ const dialog = useConfirmDialog();
 const inputClass =
   'w-full bg-[var(--bg-hover)] rounded-lg px-3 py-2 text-[14px] text-[var(--text)] placeholder-[var(--muted)] outline-none border border-transparent focus:border-[var(--accent)]';
 
-const providers: { id: MailProvider; label: string }[] = [
-  { id: 'gmail', label: 'Gmail' },
-  { id: 'imap', label: 'Outro (IMAP)' },
-];
 
 // ── Contas ───────────────────────────────────────────────────────────
 const showForm = ref(false);
 const saving = ref(false);
 const formError = ref('');
 const form = reactive({
+  preset: 'gmail',
   provider: 'gmail' as MailProvider,
   label: '',
   email: '',
@@ -234,6 +233,25 @@ const form = reactive({
   imapUser: '',
   syncDays: 30,
 });
+// Provedor escolhido no cartão (ou detectado pelo domínio do e-mail enquanto a pessoa não escolheu): define conector, servidor e dica.
+const escolhidoPelaPessoa = ref(false);
+const provedorEscolhido = computed(() => provedorPorId(form.preset));
+function escolherProvedor(id: string, manual: boolean) {
+  const p = provedorPorId(id);
+  if (manual) escolhidoPelaPessoa.value = true;
+  form.preset = p.id;
+  form.provider = p.id === 'gmail' ? 'gmail' : 'imap';
+  form.imapHost = p.imapHost;
+  form.imapPort = p.imapPort;
+}
+watch(
+  () => form.email,
+  (email) => {
+    if (escolhidoPelaPessoa.value) return;
+    const p = provedorDoEmail(email);
+    if (p && p.id !== form.preset) escolherProvedor(p.id, false);
+  },
+);
 const syncing = reactive<Record<string, boolean>>({});
 const accountMsg = reactive<Record<string, string>>({});
 const renameFor = ref<string | null>(null);
@@ -286,6 +304,7 @@ async function addAccount() {
     form.password = '';
     form.label = '';
     form.email = '';
+    escolhidoPelaPessoa.value = false;
     showForm.value = false;
     await mail.fetchMessages();
   } catch (e) {

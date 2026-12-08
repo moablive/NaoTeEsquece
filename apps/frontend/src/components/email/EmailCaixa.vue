@@ -27,6 +27,7 @@
           >
             <ChevronRightIcon class="w-3.5 h-3.5 transition-transform" :class="contasFechadas.has(a.id) ? '' : 'rotate-90'" />
           </button>
+          <ProvedorLogo :conta="a" :tamanho="18" class="mr-1" />
           <input
             v-if="renomeandoId === a.id"
             ref="campoNome"
@@ -309,6 +310,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon } from '@heroicons/vue/24/outline';
 import BuscaPilula from '../BuscaPilula.vue';
+import ProvedorLogo from '@/components/email/ProvedorLogo.vue';
 import { mailErrorText, useMailStore } from '@/stores/mail';
 import type { MailCategory, MailFolderDto, MailMessageSummaryDto } from '@/types/mail';
 import { useConfirmDialog } from '@/composables/useConfirmDialog';
