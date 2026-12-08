@@ -42,7 +42,16 @@
           <input v-model="form.password" type="password" autocomplete="new-password" :class="inputClass" required />
         </label>
 
-        <p v-if="provedorEscolhido.dica" class="text-[12px] text-[var(--muted)] rounded-xl bg-[var(--bg)] p-3">{{ provedorEscolhido.dica }}</p>
+        <div v-if="provedorEscolhido.dica" class="text-[12px] text-[var(--muted)] rounded-xl bg-[var(--bg)] p-3">
+          <p>{{ provedorEscolhido.dica }}</p>
+          <a
+            v-if="provedorEscolhido.link"
+            :href="provedorEscolhido.link.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 mt-2 font-medium text-[var(--accent)] hover:underline"
+          >{{ provedorEscolhido.link.texto }} ↗</a>
+        </div>
         <template v-if="form.provider !== 'gmail'">
           <div class="grid grid-cols-3 gap-2">
             <label class="block col-span-2">

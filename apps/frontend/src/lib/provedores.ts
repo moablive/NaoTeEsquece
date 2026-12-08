@@ -17,6 +17,8 @@ export interface Provedor {
   imapPort: number;
   /** Aviso mostrado ao escolher o provedor. */
   dica?: string;
+  /** Onde o cliente gera a senha de app (ou o acesso) no próprio provedor. */
+  link?: { texto: string; url: string };
 }
 
 const logo = (id: string) => `/provedores/${id}.svg`;
@@ -29,7 +31,8 @@ export const PROVEDORES: Provedor[] = [
     dominios: ['gmail.com', 'googlemail.com'],
     imapHost: 'imap.gmail.com',
     imapPort: 993,
-    dica: 'O Gmail não aceita a senha normal aqui. Ative a verificação em duas etapas na sua conta Google, depois abra myaccount.google.com/apppasswords, crie uma senha de app (16 letras) e cole abaixo. Ela só dá acesso ao e-mail e pode ser revogada ali a qualquer hora.',
+    dica: 'O Gmail não aceita a senha normal aqui. Ative a verificação em duas etapas na sua conta Google, depois crie uma senha de app (16 letras) e cole abaixo. Ela só dá acesso ao e-mail e pode ser revogada ali a qualquer hora.',
+    link: { texto: 'Criar senha de app no Google', url: 'https://myaccount.google.com/apppasswords' },
   },
   {
     id: 'outlook',
