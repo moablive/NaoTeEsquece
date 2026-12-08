@@ -25,7 +25,7 @@ export const PROVEDORES: Provedor[] = [
   {
     id: 'gmail',
     nome: 'Gmail',
-    logo: logo('gmail'),
+    logo: '/provedores/gmail.png',
     dominios: ['gmail.com', 'googlemail.com'],
     imapHost: 'imap.gmail.com',
     imapPort: 993,
