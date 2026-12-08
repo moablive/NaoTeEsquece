@@ -7,7 +7,6 @@ import { useMoneySettingsStore } from '@/stores/money/settings';
 import MoneyLink from '@/components/money/MoneyLink.vue';
 import NewTransactionModal from '@/components/money/modals/NewTransactionModal.vue';
 import GlobalConfirmDialog from '@/components/money/modals/GlobalConfirmDialog.vue';
-import CsvImportModal from '@/components/money/modals/CsvImportModal.vue';
 
 /**
  * Aba Dinheiro (ex-MoneyApp) dentro do TodoApp. Navegação interna por estado
@@ -105,7 +104,6 @@ async function iniciar(): Promise<void> {
 onMounted(iniciar);
 
 const showCreate = ref(false);
-const showCsv = ref(false);
 const fabAberto = ref(false);
 
 // Lista plana (itens e subitens) para o menu do botão + no celular.
@@ -153,11 +151,6 @@ const navMobile = computed(() =>
             </MoneyLink>
           </template>
         </template>
-        <button
-          class="mny-btn-ghost shrink-0 md:w-full md:mt-3 max-md:min-w-[68px]"
-          type="button"
-          @click="showCsv = true"
-        >Importar CSV</button>
       </div>
     </aside>
 
@@ -174,7 +167,7 @@ const navMobile = computed(() =>
       <component :is="current" v-else :key="route.path.startsWith('/emprestimos') ? 'loans' : route.path" />
     </main>
 
-    <!-- Celular: o botão + amarelo concentra tudo (novo lançamento, telas e importar CSV). O contêiner some a partir de md: o
+    <!-- Celular: o botão + amarelo concentra tudo (novo lançamento e telas). O contêiner some a partir de md: o
          display da classe mny-btn-lime anulava o md:hidden do próprio botão e ele aparecia no desktop/PWA. -->
     <div class="md:hidden">
     <template v-if="fabAberto">
@@ -204,11 +197,6 @@ const navMobile = computed(() =>
             >{{ voicePending }}</span>
           </MoneyLink>
         </template>
-        <button
-          type="button"
-          class="mny-btn-ghost w-full"
-          @click="fabAberto = false; showCsv = true"
-        >Importar CSV</button>
       </div>
     </template>
     <button
@@ -223,6 +211,5 @@ const navMobile = computed(() =>
 
     <NewTransactionModal v-model:open="showCreate" />
     <GlobalConfirmDialog />
-    <CsvImportModal :open="showCsv" @close="showCsv = false" />
   </div>
 </template>

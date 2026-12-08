@@ -12,8 +12,8 @@ async function publicFetch(path: string, sessionToken: string): Promise<Response
 
 export const sharesClient = {
   /** Gera o link (exige login do TodoApp). */
-  createShareLink: (categoryId?: string | null) =>
-    api.post<{ token: string; password: string }>('/shares', { categoryId }),
+  createShareLink: (categoryId: string | null, expiresInHours: number) =>
+    api.post<{ token: string; password: string; expiresAt: string }>('/shares', { categoryId, expiresInHours }),
 
   /** Confere a senha do link. Rota pública: não leva Bearer do TodoApp. */
   async verifyShareLink(token: string, password: string): Promise<{ token: string }> {

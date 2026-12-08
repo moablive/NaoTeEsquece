@@ -48,7 +48,13 @@ pub fn public_router() -> Router<AppState> {
 struct CriarBody {
     #[serde(default)]
     category_id: Option<Uuid>,
+    /// Validade do link em horas (1 a 720); sem o campo, 24 h.
+    #[serde(default)]
+    expires_in_hours: Option<i64>,
 }
+
+const HORAS_PADRAO: i64 = 24;
+const HORAS_MAXIMO: i64 = 24 * 30;
 
 fn hex_aleatorio<const N: usize>() -> String {
     let mut b = [0u8; N];
@@ -71,6 +77,10 @@ async fn criar(
     body: Bytes,
 ) -> AppResult<(StatusCode, Json<Value>)> {
     let b: CriarBody = tipado_ou_vazio(&body)?;
+    let horas = b.expires_in_hours.unwrap_or(HORAS_PADRAO);
+    if !(1..=HORAS_MAXIMO).contains(&horas) {
+        return Err(AppError::code(StatusCode::BAD_REQUEST, "invalid_expiration"));
+    }
     let token = hex_aleatorio::<32>();
     let senha = hex_aleatorio::<6>();
     let senha_hash = {
@@ -85,7 +95,7 @@ async fn criar(
         })
         .await??
     };
-    let expira = Utc::now() + Duration::hours(24);
+    let expira = Utc::now() + Duration::hours(horas);
     sqlx::query("insert into money_shared_links (loginhub_id, category_id, token, password_hash, expires_at) values ($1, $2, $3, $4, $5)")
         .bind(user.loginhub_id)
         .bind(b.category_id)
@@ -96,7 +106,7 @@ async fn criar(
         .await?;
     Ok((
         StatusCode::CREATED,
-        Json(json!({ "token": token, "password": senha })),
+        Json(json!({ "token": token, "password": senha, "expiresAt": iso(expira) })),
     ))
 }
 

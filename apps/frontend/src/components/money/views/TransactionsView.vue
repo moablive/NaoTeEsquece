@@ -50,17 +50,37 @@ watch(showCreate, (val) => {
   }
 });
 
+const VALIDADES = [
+  { horas: 1, rotulo: '1 hora' },
+  { horas: 6, rotulo: '6 horas' },
+  { horas: 24, rotulo: '24 horas' },
+  { horas: 72, rotulo: '3 dias' },
+  { horas: 168, rotulo: '7 dias' },
+  { horas: 720, rotulo: '30 dias' },
+];
 const shareModalOpen = ref(false);
+const shareCategory = ref<string>('all');
+const shareHoras = ref(24);
 const shareLink = ref('');
 const sharePassword = ref('');
+const shareExpiraEm = ref('');
+const shareCopiado = ref<'' | 'link' | 'senha'>('');
 
-async function handleShare() {
+function handleShare() {
+  shareCategory.value = filterCategory.value;
+  shareLink.value = '';
+  sharePassword.value = '';
+  shareCopiado.value = '';
+  shareModalOpen.value = true;
+}
+
+async function gerarLink() {
   loading.value = true;
   try {
-    const res = await sharesClient.createShareLink(filterCategory.value === 'all' ? null : filterCategory.value);
+    const res = await sharesClient.createShareLink(shareCategory.value === 'all' ? null : shareCategory.value, shareHoras.value);
     shareLink.value = `${window.location.origin}/share/${res.token}`;
     sharePassword.value = res.password;
-    shareModalOpen.value = true;
+    shareExpiraEm.value = new Date(res.expiresAt).toLocaleString('pt-BR');
   } catch (err) {
     console.error('Failed to create share link', err);
     await alert('Erro ao gerar link de compartilhamento.');
@@ -69,9 +89,10 @@ async function handleShare() {
   }
 }
 
-async function copyShareInfo() {
-  await navigator.clipboard.writeText(`Link: ${shareLink.value}\nSenha: ${sharePassword.value}`);
-  await alert('Copiado para a área de transferência!');
+async function copiar(qual: 'link' | 'senha') {
+  await navigator.clipboard.writeText(qual === 'link' ? shareLink.value : sharePassword.value);
+  shareCopiado.value = qual;
+  setTimeout(() => { if (shareCopiado.value === qual) shareCopiado.value = ''; }, 2000);
 }
 
 async function reload() {
@@ -599,40 +620,52 @@ async function handleBulkDelete() {
     <!-- Share Modal -->
     <div v-if="shareModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
       <div class="bg-m-surface-raised border border-m-surface-border rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-6">
-        <div>
-          <h3 class="text-xl font-bold text-m-fg mb-2">Link Compartilhado Criado!</h3>
-          <p class="text-sm text-m-muted">Este link será válido por apenas 24 horas. Guarde a senha gerada, pois ela não será exibida novamente.</p>
-        </div>
-        
-        <div class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold text-m-muted uppercase tracking-wider mb-1.5">URL</label>
-            <div class="flex items-center bg-m-surface-overlay border border-m-surface-border rounded-xl px-3 py-2">
-              <input type="text" readonly :value="shareLink" class="bg-transparent text-m-fg text-sm w-full outline-none" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-m-muted uppercase tracking-wider mb-1.5">Senha</label>
-            <div class="flex items-center bg-m-surface-overlay border border-m-surface-border rounded-xl px-3 py-2">
-              <input type="text" readonly :value="sharePassword" class="bg-transparent text-m-fg text-sm w-full outline-none font-mono" />
-            </div>
-          </div>
-        </div>
+        <h3 class="text-xl font-bold text-m-fg">Compartilhar</h3>
 
-        <div class="flex justify-end gap-3 pt-4 border-t border-m-surface-border/50">
-          <button 
-            @click="shareModalOpen = false" 
-            class="px-5 py-2.5 rounded-xl border border-m-surface-border font-semibold text-m-fg shadow-sm hover:bg-m-surface-overlay transition-colors text-sm"
-          >
-            Fechar
-          </button>
-          <button 
-            @click="copyShareInfo" 
-            class="px-5 py-2.5 rounded-xl bg-m-accent text-white font-bold shadow-lg hover:bg-m-accent/90 transition-colors text-sm"
-          >
-            Copiar Info
-          </button>
-        </div>
+        <template v-if="!shareLink">
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-m-muted uppercase tracking-wider mb-1.5">Categoria</label>
+              <select v-model="shareCategory" class="w-full px-3 py-2 rounded-xl border border-m-surface-border bg-m-surface-overlay text-sm text-m-fg outline-none">
+                <option value="all">Todas as categorias</option>
+                <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-m-muted uppercase tracking-wider mb-1.5">Por quanto tempo o link vale?</label>
+              <select v-model.number="shareHoras" class="w-full px-3 py-2 rounded-xl border border-m-surface-border bg-m-surface-overlay text-sm text-m-fg outline-none">
+                <option v-for="v in VALIDADES" :key="v.horas" :value="v.horas">{{ v.rotulo }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end gap-3 pt-4 border-t border-m-surface-border/50">
+            <button @click="shareModalOpen = false" class="px-5 py-2.5 rounded-xl border border-m-surface-border font-semibold text-m-fg shadow-sm hover:bg-m-surface-overlay transition-colors text-sm">Cancelar</button>
+            <button :disabled="loading" @click="gerarLink" class="px-5 py-2.5 rounded-xl bg-m-accent text-white font-bold shadow-lg hover:bg-m-accent/90 transition-colors text-sm disabled:opacity-60">Gerar link</button>
+          </div>
+        </template>
+
+        <template v-else>
+          <p class="text-sm text-m-muted">Link válido até <strong class="text-m-fg">{{ shareExpiraEm }}</strong>. Guarde a senha: ela não será exibida novamente.</p>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-m-muted uppercase tracking-wider mb-1.5">Link</label>
+              <div class="flex items-center gap-2 bg-m-surface-overlay border border-m-surface-border rounded-xl px-3 py-2">
+                <input type="text" readonly :value="shareLink" class="bg-transparent text-m-fg text-sm w-full min-w-0 outline-none" />
+                <button @click="copiar('link')" class="shrink-0 px-3 py-1 rounded-lg bg-m-accent text-white text-xs font-bold">{{ shareCopiado === 'link' ? 'Copiado!' : 'Copiar link' }}</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-m-muted uppercase tracking-wider mb-1.5">Senha</label>
+              <div class="flex items-center gap-2 bg-m-surface-overlay border border-m-surface-border rounded-xl px-3 py-2">
+                <input type="text" readonly :value="sharePassword" class="bg-transparent text-m-fg text-sm w-full min-w-0 outline-none font-mono" />
+                <button @click="copiar('senha')" class="shrink-0 px-3 py-1 rounded-lg bg-m-accent text-white text-xs font-bold">{{ shareCopiado === 'senha' ? 'Copiada!' : 'Copiar senha' }}</button>
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end pt-4 border-t border-m-surface-border/50">
+            <button @click="shareModalOpen = false" class="px-5 py-2.5 rounded-xl border border-m-surface-border font-semibold text-m-fg shadow-sm hover:bg-m-surface-overlay transition-colors text-sm">Fechar</button>
+          </div>
+        </template>
       </div>
     </div>
 
