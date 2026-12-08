@@ -178,16 +178,22 @@ impl Db {
 
     /// Não lidos das caixas de entrada (pasta com papel `inbox`), os mais novos primeiro.
     pub async fn emails_novos(&self, user_id: &str, limite: i64) -> Result<Vec<EmailNovo>> {
+        self.emails_da_entrada(user_id, true, limite).await
+    }
+
+    /// Os mais recentes da caixa de entrada, lidos ou não (`so_nao_lidos = false`).
+    pub async fn emails_da_entrada(&self, user_id: &str, so_nao_lidos: bool, limite: i64) -> Result<Vec<EmailNovo>> {
         let rows = sqlx::query(
             "SELECT m.id, m.from_name, m.from_email, m.subject, m.category, m.received_at, a.label AS account_label \
                FROM mail_messages m \
                JOIN mail_accounts a ON a.id = m.account_id \
                JOIN mail_folders f ON f.account_id = m.account_id AND f.folder = m.folder AND f.role = 'inbox' \
-              WHERE m.user_id = $1 AND NOT m.is_read \
+              WHERE m.user_id = $1 AND (NOT $3 OR NOT m.is_read) \
               ORDER BY m.received_at DESC LIMIT $2",
         )
         .bind(user_id)
         .bind(limite)
+        .bind(so_nao_lidos)
         .fetch_all(&self.pool)
         .await?;
         rows.iter()

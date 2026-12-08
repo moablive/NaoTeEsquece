@@ -19,6 +19,8 @@ const LIMITE_RESUMO: i64 = 5;
 const LIMITE_LISTA: i64 = 10;
 /// Quantos não lidos o `/novos` mostra.
 const LIMITE_NOVOS: i64 = 10;
+/// Quantos e-mails (lidos ou não) o "Todos os E-mails" mostra.
+const LIMITE_TODOS: i64 = 15;
 const LIMITE_TITULO: usize = 120;
 const LIMITE_RESUMO_TEXTO: usize = 300;
 const LIMITE_ASSUNTO: usize = 100;
@@ -396,6 +398,35 @@ pub async fn novos(app: &App, chat: ChatId, tg: i64) -> Result<()> {
         .collect();
     let teclado = inline(rotulos.iter().map(|(r, d)| vec![(r.as_str(), d.clone())]).collect());
     app.html_inline(chat, &texto_dos_novos(total, &emails), teclado).await?;
+    Ok(())
+}
+
+/// "Todos os E-mails": os mais recentes da caixa de entrada (lidos ou não), cada um com o botão de exibir.
+pub async fn todos(app: &App, chat: ChatId, tg: i64) -> Result<()> {
+    let Some(user_id) = app.user_id(tg).await? else { return Ok(()) };
+    let emails = match app.db.emails_da_entrada(&user_id, false, LIMITE_TODOS).await {
+        Ok(e) => e,
+        Err(e) => {
+            tracing::error!("[mail] erro ao buscar e-mails: {e:#}");
+            app.plain(chat, "⚠️ Não consegui buscar os e-mails agora. Tente de novo em instantes.").await?;
+            return Ok(());
+        }
+    };
+    if emails.is_empty() {
+        app.plain(chat, "📭 Nenhum e-mail na caixa de entrada.").await?;
+        return Ok(());
+    }
+    let mut t = format!("📥 <b>Últimos {} e-mails</b> da caixa de entrada\n", emails.len());
+    for e in &emails {
+        t += &format!("\n{}\n", linha_do_novo(e));
+    }
+    t += "\n<i>Toque num botão para exibir. Os mais antigos estão no app.</i>";
+    let rotulos: Vec<(String, String)> = emails
+        .iter()
+        .map(|e| (rotulo_do_botao(e.from_name.as_deref(), &e.from_email, &e.subject), callback_data(Acao::Ver, &e.id)))
+        .collect();
+    let teclado = inline(rotulos.iter().map(|(r, d)| vec![(r.as_str(), d.clone())]).collect());
+    app.html_inline(chat, &t, teclado).await?;
     Ok(())
 }
 

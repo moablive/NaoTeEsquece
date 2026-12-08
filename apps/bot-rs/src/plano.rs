@@ -67,7 +67,7 @@ pub fn menu_do_modulo(modulo: &str) -> Option<KeyboardMarkup> {
             "🎤 Reunião por Áudio",
         ],
         NOTAS => vec!["📝 Minhas Notas", "🗂️ Meus Workspaces"],
-        EMAIL => vec!["📧 Propostas de E-mail", "📬 Novos E-mails"],
+        EMAIL => vec!["📬 Novos E-mails", "📥 Todos os E-mails", "📧 Propostas de E-mail"],
         _ => return None,
     };
     let mut linhas = linhas_de_dois(botoes);
@@ -154,7 +154,7 @@ pub fn modulo_do_texto(texto: &str, comando: &str) -> Option<&'static str> {
     {
         return Some(NOTAS);
     }
-    if matches!(texto, "📧 Propostas de E-mail" | "📬 Novos E-mails") || matches!(comando, "/emails" | "/novos") {
+    if matches!(texto, "📧 Propostas de E-mail" | "📬 Novos E-mails" | "📥 Todos os E-mails") || matches!(comando, "/emails" | "/novos" | "/todos") {
         return Some(EMAIL);
     }
     let eh_comando_do_dinheiro =

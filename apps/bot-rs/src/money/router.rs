@@ -18,7 +18,7 @@ use crate::money::ui::{self, BTN_DINHEIRO, BTN_VOLTAR, cb};
 const URL_COMPARTILHAR: &str = "https://naoteesquece.astralwavelabel.com/share";
 
 /// Botões do teclado principal do Todo (`App::menu`): tocar num deles tira o chat de uma cena financeira.
-const BOTOES_DO_TODO: [&str; 15] = [
+const BOTOES_DO_TODO: [&str; 16] = [
     crate::plano::BTN_CONTA,
     crate::plano::BTN_TAREFAS,
     crate::plano::BTN_NOTAS,
@@ -34,6 +34,7 @@ const BOTOES_DO_TODO: [&str; 15] = [
     "🗂️ Meus Workspaces",
     "📧 Propostas de E-mail",
     "📬 Novos E-mails",
+    "📥 Todos os E-mails",
 ];
 
 /// Texto que abandona uma cena ou um "voz armado": qualquer comando (menos `/cancelar`, que a cena
