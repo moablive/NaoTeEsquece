@@ -19,6 +19,7 @@ mod handlers;
 mod mail;
 mod money;
 mod notas;
+mod plano;
 mod notify;
 mod push;
 mod tempo;

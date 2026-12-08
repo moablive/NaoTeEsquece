@@ -48,6 +48,7 @@ pub fn user_router(state: &AppState) -> Router<AppState> {
         .nest("/voice-entries", voice_entries::router())
         // O MoneyAPP aceitava até 30 MB (comprovantes e extratos em base64); o limite global do TodoAPP é 10 MB.
         .layer(DefaultBodyLimit::max(30 * 1024 * 1024))
+        .layer(from_fn_with_state((state.clone(), "dinheiro"), crate::modulos::exigir))
         .layer(from_fn_with_state(
             state.clone(),
             crate::money::auth::guarda,

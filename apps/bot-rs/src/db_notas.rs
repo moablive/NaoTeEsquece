@@ -140,7 +140,9 @@ impl Db {
                 AND n.remind_at <= now() AND n.remind_at > now() - interval '1 hour' \
                 AND (n.telegram_reminder_sent_at IS NULL OR n.telegram_reminder_sent_at < n.remind_at) \
                 AND s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
-                AND COALESCE(r.notify_telegram, true)",
+                AND COALESCE(r.notify_telegram, true) \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id = s.loginhub_id AND um.ativo \
+                            AND (um.ate IS NULL OR um.ate > now()) AND 'notas' = ANY(um.modulos))",
         )
         .fetch_all(&self.pool)
         .await?;

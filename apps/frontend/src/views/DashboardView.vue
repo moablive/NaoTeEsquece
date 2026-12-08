@@ -279,7 +279,7 @@
         </div>
       </div>
 
-      <header class="mb-4 mt-14 md:mt-8" v-if="viewMode === 'list'">
+      <header class="mb-4 mt-14 md:mt-8" v-if="viewMode === 'list' && !semPlano">
         <div class="flex justify-between items-end mb-1">
           <h1 :class="['text-[36px] font-bold tracking-tight', headerColor]">{{ headerTitle }}</h1>
           <span class="text-[36px] font-semibold" :class="headerColor">{{ filteredTasks.length }}</span>
@@ -291,8 +291,17 @@
         </div>
       </header>
 
+      <!-- Conta sem nenhum módulo: nada abre, só o caminho para assinar -->
+      <div v-if="semPlano" class="flex-1 grid place-items-center text-center px-6">
+        <div class="max-w-sm">
+          <h2 class="text-xl font-semibold mb-2">Sua conta ainda não tem um plano</h2>
+          <p class="text-sm text-[var(--muted)] mb-5">Escolha os módulos que você quer usar para liberar o app e o bot do Telegram.</p>
+          <a href="/assine" class="inline-block px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-sm font-medium">Ver planos</a>
+        </div>
+      </div>
+
       <!-- Calendar view -->
-      <div v-if="viewMode === 'calendar'" class="flex-1 min-h-0 min-w-0 overflow-y-auto custom-scrollbar mt-12">
+      <div v-else-if="viewMode === 'calendar'" class="flex-1 min-h-0 min-w-0 overflow-y-auto custom-scrollbar mt-12">
         <CalendarView :tasks="tasksStore.tasks" @task-click="openDetailsModal" />
       </div>
 
@@ -706,6 +715,8 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, defineAsyncComponent } from 'vue';
 import { useTasksStore } from '@/stores/tasks';
 import { useAuthStore } from '@/stores/auth';
+import { useModulosStore } from '@/stores/modulos';
+import type { ModuloId } from '@/lib/planos';
 import { api } from '@/api/client';
 import {
   CheckIcon,
@@ -756,7 +767,7 @@ const editingTaskId = ref<string | null>(null);
 type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail' | 'money';
 const viewMode = ref<ViewMode>('calendar');
 import BuscaPilula from '../components/BuscaPilula.vue';
-const viewModes: { id: ViewMode; curto: string; label: string; icon: any }[] = [
+const todasAsVisoes: { id: ViewMode; curto: string; label: string; icon: any }[] = [
   { id: 'list', curto: 'Tarefas', label: 'Lista (⌥+⇧1)', icon: QueueListIcon },
   { id: 'calendar', curto: 'Agenda', label: 'Calendário (⌥+⇧2)', icon: CalendarDaysIcon },
   { id: 'kanban', curto: 'Kanban', label: 'Kanban (⌥+⇧3)', icon: ViewColumnsIcon },
@@ -764,7 +775,26 @@ const viewModes: { id: ViewMode; curto: string; label: string; icon: any }[] = [
   { id: 'mail', curto: 'E-mail', label: 'E-mail (⌥+⇧5)', icon: EnvelopeIcon },
   { id: 'money', curto: 'Dinheiro', label: 'Dinheiro (⌥+⇧6)', icon: CurrencyDollarIcon },
 ];
-const iconeDaVisao = computed(() => viewModes.find((v) => v.id === viewMode.value)?.icon ?? QueueListIcon);
+const moduloDaVisao: Record<ViewMode, ModuloId> = {
+  list: 'tarefas',
+  calendar: 'tarefas',
+  kanban: 'tarefas',
+  notes: 'notas',
+  mail: 'email',
+  money: 'dinheiro',
+};
+const modulosStore = useModulosStore();
+// Só as telas dos módulos contratados (Tarefas, Agenda e Kanban andam juntas).
+const viewModes = computed(() => todasAsVisoes.filter((v) => modulosStore.tem(moduloDaVisao[v.id])));
+const semPlano = computed(() => modulosStore.semPlano);
+// Se a tela atual saiu do plano (ou ainda é a padrão sem o módulo), vai para a primeira que vale.
+watch(
+  () => viewModes.value.map((v) => v.id).join(),
+  () => {
+    if (viewModes.value.length && !viewModes.value.some((v) => v.id === viewMode.value)) viewMode.value = viewModes.value[0].id;
+  },
+);
+const iconeDaVisao = computed(() => viewModes.value.find((v) => v.id === viewMode.value)?.icon ?? QueueListIcon);
 
 const isTaskDetailsPanelOpen = ref(false);
 const isSettingsModalOpen = ref(false);
@@ -1092,7 +1122,7 @@ function onViewShortcut(e: KeyboardEvent) {
 
   const map: Record<string, ViewMode> = { Digit1: 'list', Digit2: 'calendar', Digit3: 'kanban', Digit4: 'notes', Digit5: 'mail', Digit6: 'money' };
   const mode = map[e.code];
-  if (!mode) return;
+  if (!mode || !viewModes.value.some((v) => v.id === mode)) return;
   e.preventDefault();
   e.stopPropagation();
   viewMode.value = mode;
@@ -1100,22 +1130,23 @@ function onViewShortcut(e: KeyboardEvent) {
 
 // ── Atualização automática ──────────────────────────────────────────
 function onSwMessage(e: MessageEvent) {
-  if (e.data?.type === 'new-task') tasksStore.fetchAll();
+  if (e.data?.type === 'new-task' && modulosStore.tem('tarefas')) tasksStore.fetchAll();
 }
 function onVisible() {
-  if (document.visibilityState === 'visible') tasksStore.fetchAll();
+  if (document.visibilityState === 'visible' && modulosStore.tem('tarefas')) tasksStore.fetchAll();
 }
 let pollId: number | undefined;
 
-onMounted(() => {
-  tasksStore.fetchAll();
+onMounted(async () => {
+  await modulosStore.carregar();
+  if (modulosStore.tem('tarefas')) tasksStore.fetchAll();
   window.addEventListener('keydown', onViewShortcut, true);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', onSwMessage);
   }
   document.addEventListener('visibilitychange', onVisible);
   pollId = window.setInterval(() => {
-    if (document.visibilityState === 'visible') tasksStore.fetchAll();
+    if (document.visibilityState === 'visible' && modulosStore.tem('tarefas')) tasksStore.fetchAll();
   }, 60_000);
 });
 

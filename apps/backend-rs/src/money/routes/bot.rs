@@ -98,7 +98,9 @@ async fn todos_usuarios(_: BotKey, State(st): State<AppState>) -> AppResult<Json
     let rows: Vec<(i32, Option<String>, Value)> = sqlx::query_as(
         "select u.loginhub_id, u.telegram_id, coalesce(m.settings, '{}'::jsonb)
              from user_settings u left join money_user_settings m on m.loginhub_id = u.loginhub_id
-             where u.telegram_id is not null",
+             where u.telegram_id is not null
+               and exists (select 1 from user_modulos um where um.loginhub_id = u.loginhub_id and um.ativo
+                           and (um.ate is null or um.ate > now()) and 'dinheiro' = any(um.modulos))",
     )
     .fetch_all(&st.db)
     .await?;

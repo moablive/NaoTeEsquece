@@ -112,7 +112,13 @@ impl App {
 
     // ── teclados ───────────────────────────────────────────────────────────
 
-    pub fn menu(&self) -> KeyboardMarkup {
+    /// Teclado do chat privado: só os botões dos módulos contratados (chat privado: id do chat = id do Telegram).
+    pub async fn menu_do_chat(&self, chat: ChatId) -> KeyboardMarkup {
+        let modulos = self.db.modulos_por_telegram(&chat.0.to_string()).await.unwrap_or_default();
+        self.menu(&modulos)
+    }
+
+    pub fn menu(&self, modulos: &[String]) -> KeyboardMarkup {
         let linha = |a: &str, b: Option<&str>| {
             let mut l = vec![KeyboardButton::new(a)];
             if let Some(b) = b {
@@ -120,15 +126,22 @@ impl App {
             }
             l
         };
-        let mut linhas = vec![
-            linha("✅ Concluir Tarefa", Some("📋 Listar Tarefas")),
-            linha("📁 Nova Lista", Some("📂 Minhas Listas")),
-            linha("📝 Adicionar Tarefa", Some("❌ Remover Tarefa")),
-            linha("🎤 Reunião por Áudio", None),
-            linha("📝 Minhas Notas", Some("🗂️ Meus Workspaces")),
-            linha("📧 Propostas de E-mail", Some("📬 Novos E-mails")),
-            linha(crate::money::ui::BTN_DINHEIRO, None),
-        ];
+        let mut linhas = Vec::new();
+        if crate::plano::tem(modulos, crate::plano::TAREFAS) {
+            linhas.push(linha("✅ Concluir Tarefa", Some("📋 Listar Tarefas")));
+            linhas.push(linha("📁 Nova Lista", Some("📂 Minhas Listas")));
+            linhas.push(linha("📝 Adicionar Tarefa", Some("❌ Remover Tarefa")));
+            linhas.push(linha("🎤 Reunião por Áudio", None));
+        }
+        if crate::plano::tem(modulos, crate::plano::NOTAS) {
+            linhas.push(linha("📝 Minhas Notas", Some("🗂️ Meus Workspaces")));
+        }
+        if crate::plano::tem(modulos, crate::plano::EMAIL) {
+            linhas.push(linha("📧 Propostas de E-mail", Some("📬 Novos E-mails")));
+        }
+        if crate::plano::tem(modulos, crate::plano::DINHEIRO) {
+            linhas.push(linha(crate::money::ui::BTN_DINHEIRO, None));
+        }
         if self.no_moabinhoia() {
             linhas.push(linha(BOTAO_CASA, None));
         }
@@ -143,7 +156,7 @@ impl App {
     }
 
     pub async fn plain_menu(&self, chat: ChatId, texto: &str) -> Result<Message> {
-        Ok(self.bot.send_message(chat, texto).reply_markup(self.menu()).await?)
+        Ok(self.bot.send_message(chat, texto).reply_markup(self.menu_do_chat(chat).await).await?)
     }
 
     pub async fn html(&self, chat: ChatId, texto: &str) -> Result<Message> {
@@ -155,7 +168,7 @@ impl App {
             .bot
             .send_message(chat, texto)
             .parse_mode(ParseMode::Html)
-            .reply_markup(self.menu())
+            .reply_markup(self.menu_do_chat(chat).await)
             .await?)
     }
 

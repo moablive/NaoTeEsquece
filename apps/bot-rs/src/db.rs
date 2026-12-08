@@ -127,7 +127,9 @@ impl Db {
             "SELECT DISTINCT t.user_id, s.telegram_id
                FROM tasks t
                JOIN user_settings s ON s.loginhub_id::text = t.user_id
-              WHERE s.telegram_id IS NOT NULL AND s.telegram_id <> ''",
+              WHERE s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id = s.loginhub_id AND um.ativo \
+                            AND (um.ate IS NULL OR um.ate > now()) AND 'tarefas' = ANY(um.modulos))",
         )
         .fetch_all(&self.pool)
         .await?;
@@ -139,6 +141,18 @@ impl Db {
                 })
             })
             .collect()
+    }
+
+    /// Módulos que valem agora para o Telegram vinculado (conta ativa e dentro do prazo). Vazio = sem plano.
+    pub async fn modulos_por_telegram(&self, telegram_id: &str) -> Result<Vec<String>> {
+        let row = sqlx::query(
+            "SELECT um.modulos FROM user_settings s JOIN user_modulos um ON um.loginhub_id = s.loginhub_id \
+              WHERE s.telegram_id = $1 AND um.ativo AND (um.ate IS NULL OR um.ate > now()) LIMIT 1",
+        )
+        .bind(telegram_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(|r| r.try_get("modulos")).transpose()?.unwrap_or_default())
     }
 
     /// Dono das linhas: o `loginhub_id` vinculado a este Telegram.

@@ -8,6 +8,7 @@ pub mod ics;
 pub mod mail;
 pub mod mail_models;
 pub mod models;
+pub mod modulos;
 pub mod money;
 pub mod notes_models;
 pub mod notes_reminders;

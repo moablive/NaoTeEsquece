@@ -72,6 +72,8 @@ impl Db {
                FROM user_settings s \
                LEFT JOIN mail_settings ms ON ms.user_id = s.loginhub_id::text \
               WHERE s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id = s.loginhub_id AND um.ativo \
+                            AND (um.ate IS NULL OR um.ate > now()) AND 'email' = ANY(um.modulos)) \
                 AND EXISTS (SELECT 1 FROM mail_suggestions g \
                              WHERE g.user_id = s.loginhub_id::text AND g.status = 'pending' AND g.notified_at IS NULL)",
         )

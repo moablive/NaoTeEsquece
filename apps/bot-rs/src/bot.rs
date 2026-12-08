@@ -9,7 +9,7 @@ use teloxide::types::{CallbackQuery, ChatId, Message, Update, UpdateKind};
 
 use crate::app::App;
 use crate::wizard::{self, Cena, Entrada};
-use crate::{api, handlers, mail, money, notas};
+use crate::{api, handlers, mail, money, notas, plano};
 
 /// Ponto único de entrada, usado tanto pelo polling quanto pelo gateway.
 pub async fn handle_update(app: Arc<App>, update: Update) {
@@ -135,8 +135,45 @@ async fn on_message(app: &Arc<App>, msg: Message) -> Result<()> {
         return Ok(());
     }
 
+    // Plano: só vale o que a conta contratou. Falha fechada se o banco não responder.
+    let modulos = match app.db.modulos_por_telegram(&tg.to_string()).await {
+        Ok(m) => m,
+        Err(e) => {
+            tracing::error!("[plano] erro ao consultar módulos: {e:#}");
+            app.plain(chat, "⚠️ Erro interno. Tente novamente em instantes.").await?;
+            return Ok(());
+        }
+    };
+    let comando_do_plano = texto.split_whitespace().next().unwrap_or("");
+    let comando_do_plano = comando_do_plano.split('@').next().unwrap_or(comando_do_plano);
+    if comando_do_plano != "/start" && modulos.is_empty() {
+        app.leave_wizard(chat.0);
+        app.money.take_scene(chat.0);
+        app.html(chat, plano::AVISO_SEM_PLANO).await?;
+        return Ok(());
+    }
+    if let Some(exigido) = plano::modulo_do_texto(&texto, comando_do_plano)
+        && !plano::tem(&modulos, exigido)
+    {
+        app.leave_wizard(chat.0);
+        app.html(chat, &plano::aviso_sem_modulo(exigido)).await?;
+        return Ok(());
+    }
+    // Fluxos que ficaram abertos de um módulo que a conta não tem (plano trocado no meio) são descartados.
+    if !plano::tem(&modulos, plano::DINHEIRO) {
+        app.money.take_scene(chat.0);
+        app.money.desarmar_voz(chat.0);
+    }
+    if !plano::tem(&modulos, plano::TAREFAS) {
+        app.leave_wizard(chat.0);
+    }
+
     // Financeiro (porte do bot do MoneyAPP): cenas, botões do "💰 Dinheiro", comandos e áudio armado.
-    if money::router::mensagem(app, &msg).await? {
+    if plano::tem(&modulos, plano::DINHEIRO) && money::router::mensagem(app, &msg).await? {
+        return Ok(());
+    }
+    if msg.voice().is_some() && !plano::tem(&modulos, plano::TAREFAS) {
+        app.html(chat, &plano::aviso_sem_modulo(plano::TAREFAS)).await?;
         return Ok(());
     }
 
@@ -207,20 +244,29 @@ async fn on_callback(app: &Arc<App>, q: CallbackQuery) -> Result<()> {
         return Ok(());
     }
 
+    let modulos = app.db.modulos_por_telegram(&tg.to_string()).await.unwrap_or_default();
+
     // Botões do resumo de e-mail valem fora de qualquer wizard ou cena.
     if let Some((acao, id)) = q.data.as_deref().and_then(mail::ler_callback) {
         let _ = app.bot.answer_callback_query(q.id.clone()).await;
+        if !plano::tem(&modulos, plano::EMAIL) {
+            return app.html(chat, &plano::aviso_sem_modulo(plano::EMAIL)).await.map(|_| ());
+        }
         return mail::clique(app, chat, msg.id(), tg, acao, id).await;
     }
 
     // Financeiro: responde o clique sozinho (alguns avisos saem como toast).
-    if money::router::callback(app, &q).await? {
+    if plano::tem(&modulos, plano::DINHEIRO) && money::router::callback(app, &q).await? {
         return Ok(());
     }
 
     // Tira o "relógio" do botão, haja o que houver.
     let _ = app.bot.answer_callback_query(q.id.clone()).await;
 
+    if !plano::tem(&modulos, plano::TAREFAS) {
+        app.leave_wizard(chat.0);
+        return Ok(());
+    }
     let (Some(w), Some(data)) = (app.wizard(chat.0), q.data) else {
         return Ok(());
     };

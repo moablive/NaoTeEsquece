@@ -114,7 +114,7 @@ pub async fn listar(app: &App, chat: ChatId, tg: i64) -> Result<()> {
         msg.push('\n');
     }
 
-    app.longo(chat, &msg, Some(app.menu().into())).await
+    app.longo(chat, &msg, Some(app.menu_do_chat(chat).await.into())).await
 }
 
 /// Descrição que é um link vira "🔗 Acessar Link (domínio)".
