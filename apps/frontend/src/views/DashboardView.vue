@@ -12,12 +12,33 @@
     <!-- Sidebar (oculta no calendário; no mobile vira gaveta deslizante) -->
     <aside
       v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'"
-      class="bg-[var(--bg-side)] flex flex-col border-r border-black/30 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[290px] max-md:shadow-2xl max-md:transition-transform max-md:duration-200 transition-[width] duration-300"
+      ref="asideEl"
+      :style="{ '--sb-w': sidebarLargura + 'px' }"
+      class="relative bg-[var(--bg-side)] flex flex-col border-r border-black/30 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[290px] max-md:shadow-2xl max-md:transition-transform max-md:duration-200 transition-[width] duration-300"
       :class="[
         isSidebarOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full',
-        isSidebarMinimized ? 'w-[72px] items-center' : 'w-[300px]'
+        isSidebarMinimized ? 'w-[72px] items-center' : 'md:w-[var(--sb-w)]',
+        redimensionando ? '!transition-none select-none' : ''
       ]"
     >
+      <!-- Borda arrastável: redimensiona a barra livremente (duplo clique volta ao tamanho padrão) -->
+      <div
+        v-if="!isSidebarMinimized"
+        class="max-md:hidden absolute top-0 -right-1 h-full w-2 z-10 cursor-col-resize touch-none transition-colors hover:bg-[var(--accent)]/40 focus-visible:bg-[var(--accent)]/60 outline-none"
+        :class="redimensionando ? 'bg-[var(--accent)]/60' : ''"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Redimensionar a barra lateral"
+        :aria-valuenow="sidebarLargura"
+        :aria-valuemin="SIDEBAR_MIN"
+        :aria-valuemax="SIDEBAR_MAX"
+        tabindex="0"
+        title="Arraste para redimensionar (duplo clique restaura)"
+        @pointerdown="iniciarRedimensionar"
+        @dblclick="ajustarLargura(SIDEBAR_PADRAO)"
+        @keydown.left.prevent="ajustarLargura(sidebarLargura - 16)"
+        @keydown.right.prevent="ajustarLargura(sidebarLargura + 16)"
+      ></div>
       <div class="p-4 flex-1 overflow-y-auto custom-scrollbar" :class="isSidebarMinimized ? 'px-2' : ''">
 
         <!-- Visualizar tudo / Concluídos -->
@@ -845,6 +866,46 @@ const handleIconUpload = (event: Event) => {
 const isSettingsOpen = ref(false);
 const isMaisOpen = ref(false);
 const isSidebarOpen = ref(false);
+
+// Largura da barra de listas (desktop): arrastável pela borda e lembrada neste navegador.
+const SIDEBAR_MIN = 220;
+const SIDEBAR_MAX = 520;
+const SIDEBAR_PADRAO = 300;
+function larguraSalva(): number {
+  try {
+    const v = Number(localStorage.getItem('nte.sidebar.largura'));
+    return Number.isFinite(v) && v >= SIDEBAR_MIN && v <= SIDEBAR_MAX ? v : SIDEBAR_PADRAO;
+  } catch {
+    return SIDEBAR_PADRAO;
+  }
+}
+const sidebarLargura = ref(larguraSalva());
+const redimensionando = ref(false);
+const asideEl = ref<HTMLElement | null>(null);
+function ajustarLargura(px: number) {
+  sidebarLargura.value = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(px)));
+  try {
+    localStorage.setItem('nte.sidebar.largura', String(sidebarLargura.value));
+  } catch {
+    /* sem armazenamento: vale só nesta sessão */
+  }
+}
+function iniciarRedimensionar(e: PointerEvent) {
+  const alvo = e.currentTarget as HTMLElement;
+  const esquerda = asideEl.value?.getBoundingClientRect().left ?? 0;
+  alvo.setPointerCapture(e.pointerId);
+  redimensionando.value = true;
+  const mover = (ev: PointerEvent) => ajustarLargura(ev.clientX - esquerda);
+  const soltar = () => {
+    redimensionando.value = false;
+    alvo.removeEventListener('pointermove', mover);
+    alvo.removeEventListener('pointerup', soltar);
+    alvo.removeEventListener('pointercancel', soltar);
+  };
+  alvo.addEventListener('pointermove', mover);
+  alvo.addEventListener('pointerup', soltar);
+  alvo.addEventListener('pointercancel', soltar);
+}
 const isSidebarMinimized = ref(localStorage.getItem('todo_sidebar_minimized') === 'true');
 const toggleSidebar = () => {
   isSidebarMinimized.value = !isSidebarMinimized.value;
