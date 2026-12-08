@@ -7,10 +7,10 @@
 
 use anyhow::Result;
 use chrono::NaiveDate;
-use teloxide::types::{ChatId, InlineKeyboardMarkup, MessageId};
+use teloxide::types::{ChatId, InlineKeyboardButton, InlineKeyboardMarkup, MessageId};
 
 use crate::app::{App, inline};
-use crate::db_mail::{DestinoResumoMail, EmailNovo, PropostaMail};
+use crate::db_mail::{DestinoResumoMail, EmailCompleto, EmailNovo, EmailParaAvisar, PropostaMail};
 use crate::fmt::{data_hora_br, esc_html};
 use crate::tempo::carimbo_para_parede;
 
@@ -33,6 +33,8 @@ const PREFIXO_CALLBACK: &str = "ml:";
 pub enum Acao {
     Aprovar,
     Ignorar,
+    /// Botão "Exibir e-mail": mostra o e-mail inteiro no chat.
+    Ver,
 }
 
 impl Acao {
@@ -40,12 +42,17 @@ impl Acao {
         match self {
             Acao::Aprovar => "approve",
             Acao::Ignorar => "dismiss",
+            Acao::Ver => "view",
         }
     }
 }
 
 pub fn callback_data(acao: Acao, id: &str) -> String {
-    let letra = if acao == Acao::Aprovar { 'a' } else { 'd' };
+    let letra = match acao {
+        Acao::Aprovar => 'a',
+        Acao::Ignorar => 'd',
+        Acao::Ver => 'v',
+    };
     format!("{PREFIXO_CALLBACK}{letra}:{id}")
 }
 
@@ -61,6 +68,7 @@ pub fn ler_callback(data: &str) -> Option<(Acao, &str)> {
     let acao = match letra {
         "a" => Acao::Aprovar,
         "d" => Acao::Ignorar,
+        "v" => Acao::Ver,
         _ => return None,
     };
     id_valido(id).then_some((acao, id))
@@ -137,6 +145,7 @@ pub fn texto_confirmado(acao: Acao, titulo_da_tarefa: Option<&str>) -> String {
         (Acao::Aprovar, Some(t)) => format!("✅ Tarefa criada: <b>{}</b>", esc_html(&cortar(t, LIMITE_TITULO))),
         (Acao::Aprovar, None) => "✅ Tarefa criada.".to_string(),
         (Acao::Ignorar, _) => "🚫 Proposta ignorada.".to_string(),
+        (Acao::Ver, _) => String::new(),
     }
 }
 
@@ -210,6 +219,159 @@ pub fn texto_dos_novos(total: i64, emails: &[EmailNovo]) -> String {
     t
 }
 
+const URL_APP: &str = "https://naoteesquece.astralwavelabel.com";
+/// Corpo do e-mail no chat: o resto fica no app (o Telegram aceita 4096 caracteres por mensagem).
+const LIMITE_CORPO: usize = 3500;
+const LIMITE_PREVIA: usize = 200;
+/// Acima disto, os avisos de uma rodada viram uma mensagem só (não enche o chat numa rajada).
+const MAX_AVISOS_SOLTOS: usize = 3;
+
+fn nome_do_remetente(nome: Option<&str>, email: &str) -> String {
+    match nome.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(n) => format!("{} &lt;{}&gt;", esc_html(&cortar(n, 60)), esc_html(&cortar(email, 80))),
+        None => esc_html(&cortar(email, 80)),
+    }
+}
+
+/// O e-mail inteiro, com os dados de terceiros escapados e o corpo limitado.
+pub fn texto_do_email(e: &EmailCompleto) -> String {
+    let assunto = cortar(&e.subject, LIMITE_ASSUNTO);
+    let assunto = if assunto.is_empty() { "(sem assunto)".to_string() } else { assunto };
+    let mut t = format!(
+        "📧 <b>{}</b>\nDe: {}\n",
+        esc_html(&assunto),
+        nome_do_remetente(e.from_name.as_deref(), &e.from_email)
+    );
+    if let Some(para) = e.to_text.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+        t += &format!("Para: {}\n", esc_html(&cortar(para, 120)));
+    }
+    t += &format!("📥 {} · {}\n\n", esc_html(&cortar(&e.account_label, 40)), data_hora_br(carimbo_para_parede(e.received_at)));
+    let corpo = e.body_text.trim();
+    if corpo.is_empty() {
+        t += "<i>(e-mail sem texto: abra no app para ver o original)</i>";
+    } else if corpo.chars().count() > LIMITE_CORPO {
+        let cortado: String = corpo.chars().take(LIMITE_CORPO).collect();
+        t += &format!("{}…\n\n<i>Texto cortado: veja o e-mail completo no app.</i>", esc_html(&cortado));
+    } else {
+        t += &esc_html(corpo);
+    }
+    t
+}
+
+/// Botão de link (o Telegram só aceita http/https aqui; `mailto:` e o resto ficam de fora).
+fn botao_link(texto: &str, url: &str) -> Option<InlineKeyboardButton> {
+    let u = reqwest::Url::parse(url).ok()?;
+    matches!(u.scheme(), "http" | "https").then(|| InlineKeyboardButton::url(texto, u))
+}
+
+fn teclado_do_email(e: &EmailCompleto) -> InlineKeyboardMarkup {
+    let mut linha = Vec::new();
+    linha.extend(botao_link("🌐 Abrir no app", URL_APP));
+    if let Some(u) = e.unsubscribe_url.as_deref() {
+        linha.extend(botao_link("🚫 Cancelar inscrição", u));
+    }
+    InlineKeyboardMarkup::new(vec![linha])
+}
+
+/// Botão "Exibir e-mail": manda o e-mail inteiro em mensagem nova e marca como lido (só no app).
+async fn exibir(app: &App, chat: ChatId, tg: i64, id: &str) -> Result<()> {
+    let Some(user_id) = app.user_id(tg).await? else { return Ok(()) };
+    match app.db.email_para_exibir(&user_id, id).await {
+        Ok(Some(e)) => {
+            app.longo(chat, &texto_do_email(&e), Some(teclado_do_email(&e).into())).await?;
+            if let Err(err) = app.db.marcar_email_lido(&user_id, id).await {
+                tracing::warn!("[mail] não consegui marcar {id} como lido: {err:#}");
+            }
+        }
+        Ok(None) => {
+            app.plain(chat, "📭 Não encontrei esse e-mail (pode ter sido removido).").await?;
+        }
+        Err(err) => {
+            tracing::error!("[mail] erro ao abrir o e-mail {id}: {err:#}");
+            app.plain(chat, "⚠️ Não consegui abrir o e-mail agora. Tente de novo em instantes.").await?;
+        }
+    }
+    Ok(())
+}
+
+fn texto_do_aviso(e: &EmailParaAvisar) -> String {
+    let assunto = cortar(&e.subject, LIMITE_ASSUNTO);
+    let assunto = if assunto.is_empty() { "(sem assunto)".to_string() } else { assunto };
+    let mut t = format!(
+        "📬 <b>Novo e-mail</b>\nDe: {}\n<b>{}</b>",
+        nome_do_remetente(e.from_name.as_deref(), &e.from_email),
+        esc_html(&assunto)
+    );
+    let previa = cortar(&e.snippet, LIMITE_PREVIA);
+    if !previa.is_empty() {
+        t += &format!("\n<i>{}</i>", esc_html(&previa));
+    }
+    t += &format!("\n📥 {}", esc_html(&cortar(&e.account_label, 40)));
+    t
+}
+
+fn rotulo_do_botao(nome: Option<&str>, email: &str, assunto: &str) -> String {
+    let de = cortar(nome.map(str::trim).filter(|n| !n.is_empty()).unwrap_or(email), 18);
+    let assunto = cortar(assunto, 24);
+    format!("👁 {de}: {}", if assunto.is_empty() { "(sem assunto)".to_string() } else { assunto })
+}
+
+/// Cron de minuto: avisa os e-mails novos da caixa de entrada, cada um com o botão "Exibir e-mail".
+pub async fn avisar_novos(app: &App) -> Result<()> {
+    let todos = app.db.emails_para_avisar().await?;
+    let mut por_usuario: std::collections::BTreeMap<String, Vec<EmailParaAvisar>> = std::collections::BTreeMap::new();
+    for e in todos {
+        por_usuario.entry(e.user_id.clone()).or_default().push(e);
+    }
+    for (user_id, lista) in por_usuario {
+        let telegram_id = lista[0].telegram_id.clone();
+        if !crate::notify::notificacao_ligada(&app.cfg.disabled_notifications_file, &telegram_id) {
+            continue;
+        }
+        let Ok(chat) = telegram_id.parse::<i64>() else { continue };
+        // Reivindica antes de enviar: no máximo um aviso por e-mail, mesmo se o envio falhar.
+        let ids: Vec<String> = lista.iter().map(|e| e.id.clone()).collect();
+        app.db.marcar_emails_avisados(&ids).await?;
+        if let Err(e) = enviar_avisos(app, ChatId(chat), &lista).await {
+            tracing::error!("[mail] falha ao avisar e-mails novos de {user_id}: {e:#}");
+        } else {
+            tracing::info!("📬 {} e-mail(s) novo(s) avisado(s) para {telegram_id}", lista.len());
+        }
+    }
+    Ok(())
+}
+
+async fn enviar_avisos(app: &App, chat: ChatId, lista: &[EmailParaAvisar]) -> Result<()> {
+    if lista.len() <= MAX_AVISOS_SOLTOS {
+        for e in lista {
+            let teclado = inline(vec![vec![("👁 Exibir e-mail", callback_data(Acao::Ver, &e.id))]]);
+            app.html_inline(chat, &texto_do_aviso(e), teclado).await?;
+        }
+        return Ok(());
+    }
+    let mut t = format!("📬 <b>{} novos e-mails</b>\n", lista.len());
+    for e in lista.iter().rev().take(8) {
+        let assunto = cortar(&e.subject, LIMITE_ASSUNTO);
+        t += &format!(
+            "\n• <b>{}</b>\n  {}",
+            esc_html(&cortar(e.from_name.as_deref().filter(|n| !n.trim().is_empty()).unwrap_or(&e.from_email), 50)),
+            esc_html(if assunto.is_empty() { "(sem assunto)" } else { &assunto })
+        );
+    }
+    if lista.len() > 8 {
+        t += &format!("\n\n<i>Mostrando os 8 mais recentes; o resto está em 📬 Novos E-mails.</i>");
+    }
+    let rotulos: Vec<(String, String)> = lista
+        .iter()
+        .rev()
+        .take(8)
+        .map(|e| (rotulo_do_botao(e.from_name.as_deref(), &e.from_email, &e.subject), callback_data(Acao::Ver, &e.id)))
+        .collect();
+    let teclado = inline(rotulos.iter().map(|(r, d)| vec![(r.as_str(), d.clone())]).collect());
+    app.html_inline(chat, &t, teclado).await?;
+    Ok(())
+}
+
 /// `/novos`: os não lidos das caixas de entrada de todas as contas.
 pub async fn novos(app: &App, chat: ChatId, tg: i64) -> Result<()> {
     let Some(user_id) = app.user_id(tg).await? else { return Ok(()) };
@@ -228,7 +390,12 @@ pub async fn novos(app: &App, chat: ChatId, tg: i64) -> Result<()> {
         app.plain(chat, "📭 Nenhum e-mail novo na caixa de entrada.").await?;
         return Ok(());
     }
-    app.html(chat, &texto_dos_novos(total, &emails)).await?;
+    let rotulos: Vec<(String, String)> = emails
+        .iter()
+        .map(|e| (rotulo_do_botao(e.from_name.as_deref(), &e.from_email, &e.subject), callback_data(Acao::Ver, &e.id)))
+        .collect();
+    let teclado = inline(rotulos.iter().map(|(r, d)| vec![(r.as_str(), d.clone())]).collect());
+    app.html_inline(chat, &texto_dos_novos(total, &emails), teclado).await?;
     Ok(())
 }
 
@@ -274,6 +441,9 @@ async fn enviar_resumo(app: &App, chat: ChatId, user_id: &str) -> Result<()> {
 /// Clique em [✅ Criar tarefa] / [🚫 Ignorar]: repassa ao backend e troca a
 /// mensagem pelo resultado (sem teclado, então não dá para clicar duas vezes).
 pub async fn clique(app: &App, chat: ChatId, msg: MessageId, tg: i64, acao: Acao, id: &str) -> Result<()> {
+    if acao == Acao::Ver {
+        return exibir(app, chat, tg, id).await;
+    }
     match crate::api::decidir_proposta_de_email(&app.http, &app.cfg, &tg.to_string(), id, acao.rota()).await {
         Ok(titulo) => app.editar_html(chat, msg, &texto_confirmado(acao, titulo.as_deref())).await,
         Err(e) => {
@@ -296,6 +466,7 @@ mod testes {
     #[test]
     fn novos_escapa_html_e_avisa_do_resto() {
         let e = EmailNovo {
+            id: UUID.into(),
             from_name: Some("<b>Loja</b>".into()),
             from_email: "x@loja.com".into(),
             subject: String::new(),
@@ -342,6 +513,56 @@ mod testes {
         assert!(a.len() < 64 && d.len() < 64, "{} {}", a.len(), d.len());
         assert_eq!(ler_callback(&a), Some((Acao::Aprovar, UUID)));
         assert_eq!(ler_callback(&d), Some((Acao::Ignorar, UUID)));
+    }
+
+    #[test]
+    fn callback_de_exibir_vai_e_volta() {
+        let v = callback_data(Acao::Ver, UUID);
+        assert!(v.len() < 64);
+        assert_eq!(ler_callback(&v), Some((Acao::Ver, UUID)));
+    }
+
+    #[test]
+    fn email_exibido_escapa_corta_e_so_aceita_link_http() {
+        let mut e = EmailCompleto {
+            from_name: Some("<b>Loja</b>".into()),
+            from_email: "x@loja.com".into(),
+            to_text: Some("eu@gmail.com".into()),
+            subject: String::new(),
+            body_text: "Oi <script>alert(1)</script> & tchau".into(),
+            received_at: NaiveDate::from_ymd_opt(2026, 12, 4).unwrap().and_hms_opt(12, 0, 0).unwrap(),
+            unsubscribe_url: Some("mailto:sair@loja.com".into()),
+            account_label: "Pessoal".into(),
+        };
+        let t = texto_do_email(&e);
+        assert!(t.contains("(sem assunto)") && t.contains("&lt;script&gt;") && t.contains("&amp; tchau") && !t.contains("<script>"));
+        assert!(!t.contains("Texto cortado"));
+        e.body_text = "a".repeat(LIMITE_CORPO + 10);
+        assert!(texto_do_email(&e).contains("Texto cortado"));
+        e.body_text.clear();
+        assert!(texto_do_email(&e).contains("sem texto"));
+        // mailto: não vira botão de link (o Telegram só aceita http/https); https vira.
+        assert_eq!(teclado_do_email(&e).inline_keyboard[0].len(), 1);
+        e.unsubscribe_url = Some("https://loja.com/sair".into());
+        assert_eq!(teclado_do_email(&e).inline_keyboard[0].len(), 2);
+        e.unsubscribe_url = Some("javascript:alert(1)".into());
+        assert_eq!(teclado_do_email(&e).inline_keyboard[0].len(), 1);
+    }
+
+    #[test]
+    fn aviso_de_email_novo_tem_remetente_assunto_e_previa() {
+        let e = EmailParaAvisar {
+            id: UUID.into(),
+            user_id: "1".into(),
+            telegram_id: "2".into(),
+            from_name: None,
+            from_email: "a@b.com".into(),
+            subject: "Reunião <hoje>".into(),
+            snippet: "Posso   confirmar?".into(),
+            account_label: "Contato".into(),
+        };
+        let t = texto_do_aviso(&e);
+        assert!(t.contains("Novo e-mail") && t.contains("a@b.com") && t.contains("Reunião &lt;hoje&gt;") && t.contains("Posso confirmar?"));
     }
 
     #[test]

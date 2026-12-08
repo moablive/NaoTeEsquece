@@ -27,6 +27,7 @@ pub struct PropostaMail {
 /// E-mail não lido na caixa de entrada, para o `/novos`.
 #[derive(Debug, Clone)]
 pub struct EmailNovo {
+    pub id: String,
     pub from_name: Option<String>,
     pub from_email: String,
     pub subject: String,
@@ -34,6 +35,32 @@ pub struct EmailNovo {
     pub category: String,
     /// Carimbo UTC sem fuso, como a coluna guarda.
     pub received_at: NaiveDateTime,
+}
+
+/// E-mail novo a avisar no Telegram.
+#[derive(Debug, Clone)]
+pub struct EmailParaAvisar {
+    pub id: String,
+    pub user_id: String,
+    pub telegram_id: String,
+    pub from_name: Option<String>,
+    pub from_email: String,
+    pub subject: String,
+    pub snippet: String,
+    pub account_label: String,
+}
+
+/// E-mail aberto pelo botão "Exibir e-mail".
+#[derive(Debug, Clone)]
+pub struct EmailCompleto {
+    pub from_name: Option<String>,
+    pub from_email: String,
+    pub to_text: Option<String>,
+    pub subject: String,
+    pub body_text: String,
+    pub received_at: NaiveDateTime,
+    pub unsubscribe_url: Option<String>,
+    pub account_label: String,
 }
 
 /// Quem tem proposta ainda não avisada, com as preferências de resumo
@@ -152,7 +179,7 @@ impl Db {
     /// Não lidos das caixas de entrada (pasta com papel `inbox`), os mais novos primeiro.
     pub async fn emails_novos(&self, user_id: &str, limite: i64) -> Result<Vec<EmailNovo>> {
         let rows = sqlx::query(
-            "SELECT m.from_name, m.from_email, m.subject, m.category, m.received_at, a.label AS account_label \
+            "SELECT m.id, m.from_name, m.from_email, m.subject, m.category, m.received_at, a.label AS account_label \
                FROM mail_messages m \
                JOIN mail_accounts a ON a.id = m.account_id \
                JOIN mail_folders f ON f.account_id = m.account_id AND f.folder = m.folder AND f.role = 'inbox' \
@@ -166,6 +193,7 @@ impl Db {
         rows.iter()
             .map(|r| {
                 Ok(EmailNovo {
+                    id: r.try_get("id")?,
                     from_name: r.try_get("from_name")?,
                     from_email: r.try_get("from_email")?,
                     subject: r.try_get("subject")?,
@@ -175,6 +203,87 @@ impl Db {
                 })
             })
             .collect()
+    }
+
+    /// Não lidos da caixa de entrada que ainda não foram avisados no Telegram (só das últimas 12 h, sem newsletter),
+    /// de quem tem o Telegram vinculado e o módulo de e-mail. Os mais antigos primeiro.
+    pub async fn emails_para_avisar(&self) -> Result<Vec<EmailParaAvisar>> {
+        let rows = sqlx::query(
+            "SELECT m.id, m.user_id, s.telegram_id, m.from_name, m.from_email, m.subject, m.snippet, \
+                    a.label AS account_label \
+               FROM mail_messages m \
+               JOIN mail_accounts a ON a.id = m.account_id AND a.enabled \
+               JOIN mail_folders f ON f.account_id = m.account_id AND f.folder = m.folder AND f.role = 'inbox' \
+               JOIN user_settings s ON s.loginhub_id::text = m.user_id AND s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
+              WHERE m.tg_notified_at IS NULL AND NOT m.is_read AND NOT m.is_bulk \
+                AND m.received_at > (now() AT TIME ZONE 'utc') - interval '12 hours' \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id = s.loginhub_id AND um.ativo \
+                            AND (um.ate IS NULL OR um.ate > now()) AND 'email' = ANY(um.modulos)) \
+              ORDER BY m.received_at ASC LIMIT 200",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|r| {
+                Ok(EmailParaAvisar {
+                    id: r.try_get("id")?,
+                    user_id: r.try_get("user_id")?,
+                    telegram_id: r.try_get("telegram_id")?,
+                    from_name: r.try_get("from_name")?,
+                    from_email: r.try_get("from_email")?,
+                    subject: r.try_get("subject")?,
+                    snippet: r.try_get("snippet")?,
+                    account_label: r.try_get("account_label")?,
+                })
+            })
+            .collect()
+    }
+
+    /// Reivindica antes de enviar: no máximo um aviso por e-mail.
+    pub async fn marcar_emails_avisados(&self, ids: &[String]) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        sqlx::query("UPDATE mail_messages SET tg_notified_at = now() WHERE id = ANY($1::varchar[]) AND tg_notified_at IS NULL")
+            .bind(ids)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// O e-mail inteiro de um dono, para o botão "Exibir e-mail".
+    pub async fn email_para_exibir(&self, user_id: &str, id: &str) -> Result<Option<EmailCompleto>> {
+        let row = sqlx::query(
+            "SELECT m.from_name, m.from_email, m.to_text, m.subject, m.body_text, m.received_at, m.unsubscribe_url, \
+                    a.label AS account_label \
+               FROM mail_messages m JOIN mail_accounts a ON a.id = m.account_id \
+              WHERE m.id = $1 AND m.user_id = $2",
+        )
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        let Some(r) = row else { return Ok(None) };
+        Ok(Some(EmailCompleto {
+            from_name: r.try_get("from_name")?,
+            from_email: r.try_get("from_email")?,
+            to_text: r.try_get("to_text")?,
+            subject: r.try_get("subject")?,
+            body_text: r.try_get("body_text")?,
+            received_at: r.try_get("received_at")?,
+            unsubscribe_url: r.try_get("unsubscribe_url")?,
+            account_label: r.try_get("account_label")?,
+        }))
+    }
+
+    /// "Lida" vale só no app, como no backend: a caixa no servidor IMAP não é alterada.
+    pub async fn marcar_email_lido(&self, user_id: &str, id: &str) -> Result<()> {
+        sqlx::query("UPDATE mail_messages SET is_read = true WHERE id = $1 AND user_id = $2")
+            .bind(id)
+            .bind(user_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     pub async fn total_de_emails_novos(&self, user_id: &str) -> Result<i64> {
