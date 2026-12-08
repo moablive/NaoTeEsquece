@@ -42,6 +42,8 @@ export interface MailMessageDto extends MailMessageSummaryDto {
   bodyText: string;
   /** HTML limpo no servidor; vazio ou ausente = mostrar só o texto. */
   bodyHtml: string | null;
+  /** Link para cancelar a inscrição (newsletters e listas); ausente na maioria dos e-mails. */
+  unsubscribeUrl?: string | null;
 }
 
 export interface MailSuggestionDto {

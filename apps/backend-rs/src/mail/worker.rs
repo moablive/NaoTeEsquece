@@ -266,9 +266,10 @@ async fn store_batch(
         };
         let res = sqlx::query(
             "INSERT INTO mail_messages (id, account_id, user_id, folder, uidvalidity, uid, message_id, from_name, from_email, to_text,
-                                        subject, snippet, body_text, received_at, is_read, is_bulk, category, triage_state, body_html)
+                                        subject, snippet, body_text, received_at, is_read, is_bulk, category, triage_state, body_html,
+                                        unsubscribe_url, unsubscribe_checked)
              SELECT $1::varchar,$2::varchar,$3::text,$4::text,$5::bigint,$6::bigint,$7::text,$8::text,$9::text,$10::text,$11::text,$12::text,$13::text,
-                    $14::timestamp,$15::boolean,$16::boolean,$17::text,$18::text,$19::text
+                    $14::timestamp,$15::boolean,$16::boolean,$17::text,$18::text,$19::text,$20::text,true
               -- A mesma mensagem em duas pastas (marcador do Gmail, cópia) entra uma vez só, na primeira que a trouxe.
               WHERE $7::text IS NULL OR NOT EXISTS (SELECT 1 FROM mail_messages x WHERE x.account_id = $2::varchar AND x.message_id = $7::text)
              ON CONFLICT (account_id, folder, uidvalidity, uid) DO NOTHING",
@@ -292,6 +293,7 @@ async fn store_batch(
         .bind(category)
         .bind(triage_state)
         .bind(&p.body_html)
+        .bind(&p.unsubscribe_url)
         .execute(&state.db)
         .await
         .map_err(|e| e.to_string())?;

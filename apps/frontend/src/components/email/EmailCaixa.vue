@@ -275,6 +275,16 @@
             >
               Ver proposta de tarefa
             </button>
+            <a
+              v-if="linkCancelarInscricao"
+              :href="linkCancelarInscricao"
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              class="px-3 py-1 rounded-full text-[12px] font-medium flex items-center gap-1.5 bg-[#ff9f0a]/15 text-[#ff9f0a] hover:bg-[#ff9f0a]/25"
+              title="Abre a página do remetente para você sair da lista (o e-mail pode ser um aviso falso: confira o endereço)"
+            >
+              <NoSymbolIcon class="w-4 h-4" /> Cancelar inscrição
+            </a>
             <button
               class="ml-auto px-3 py-1 rounded-full text-[12px] font-medium flex items-center gap-1.5 bg-[#ff3b30]/15 text-[#ff3b30] hover:bg-[#ff3b30]/25 disabled:opacity-50"
               :disabled="apagando"
@@ -311,7 +321,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
-import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon } from '@heroicons/vue/24/outline';
+import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon, NoSymbolIcon } from '@heroicons/vue/24/outline';
 import BuscaPilula from '../BuscaPilula.vue';
 import ProvedorLogo from '@/components/email/ProvedorLogo.vue';
 import { mailErrorText, useMailStore } from '@/stores/mail';
@@ -654,6 +664,12 @@ const naLixeira = computed(() => {
 });
 
 const dialog = useConfirmDialog();
+
+// Só http(s) e mailto: o link vem do cabeçalho do e-mail, que é conteúdo de terceiros.
+const linkCancelarInscricao = computed(() => {
+  const url = mail.activeMessage?.unsubscribeUrl?.trim();
+  return url && /^(https?:|mailto:)/i.test(url) ? url : null;
+});
 
 async function apagar() {
   const m = mail.activeMessage;

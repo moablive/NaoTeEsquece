@@ -403,6 +403,28 @@ async fn list_messages(
 /// Mensagem guardada antes de existir o HTML: busca no servidor IMAP uma vez e guarda. Falha de rede deixa como está (tenta
 /// de novo na próxima abertura); mensagem que sumiu do servidor ou sem corpo vira "" (só texto).
 async fn fetch_missing_html(st: &AppState, id: &str) -> Option<String> {
+    let raw = fetch_raw(st, id).await?;
+    let html = raw.and_then(|r| crate::mail::parse::parse(&r)).map(|p| p.body_html).unwrap_or_default();
+    let _ = sqlx::query("UPDATE mail_messages SET body_html = $2 WHERE id = $1").bind(id).bind(&html).execute(&st.db).await;
+    Some(html)
+}
+
+/// Mensagem guardada antes de existir o link de cancelar inscrição: lê o cabeçalho no servidor IMAP uma vez e guarda.
+/// Falha de rede deixa para a próxima abertura; mensagem que sumiu do servidor fica sem link.
+async fn fetch_missing_unsubscribe(st: &AppState, id: &str) -> Option<String> {
+    let raw = fetch_raw(st, id).await?;
+    let url = raw.and_then(|r| crate::mail::parse::parse(&r)).and_then(|p| p.unsubscribe_url);
+    let _ = sqlx::query("UPDATE mail_messages SET unsubscribe_url = $2, unsubscribe_checked = true WHERE id = $1")
+        .bind(id)
+        .bind(&url)
+        .execute(&st.db)
+        .await;
+    url
+}
+
+/// Baixa a mensagem original do servidor IMAP. Fora `None` = não deu para falar com o servidor (tenta depois);
+/// `Some(None)` = a mensagem não está mais lá.
+async fn fetch_raw(st: &AppState, id: &str) -> Option<Option<Vec<u8>>> {
     let key = st.config.mail_secret_key.as_ref()?;
     let row: (String, i64, i64, String, i32, String, String) = sqlx::query_as(
         "SELECT m.folder, m.uidvalidity, m.uid, a.imap_host, a.imap_port, a.imap_user, a.secret_enc
@@ -420,16 +442,13 @@ async fn fetch_missing_html(st: &AppState, id: &str) -> Option<String> {
         password: crate::mail::crypto::decrypt(key, &secret).ok()?,
         test_plain: st.config.mail_test_plain_imap,
     };
-    let html = match crate::mail::imap::fetch_one(&target, &folder, u32::try_from(uidvalidity).ok()?, u32::try_from(uid).ok()?).await {
-        Ok(Some(raw)) => crate::mail::parse::parse(&raw).map(|p| p.body_html).unwrap_or_default(),
-        Ok(None) => String::new(),
+    match crate::mail::imap::fetch_one(&target, &folder, u32::try_from(uidvalidity).ok()?, u32::try_from(uid).ok()?).await {
+        Ok(raw) => Some(raw),
         Err(e) => {
-            tracing::warn!(message = id, erro = %e, "não consegui buscar o HTML da mensagem");
-            return None;
+            tracing::warn!(message = id, erro = %e, "não consegui buscar a mensagem no servidor");
+            None
         }
-    };
-    let _ = sqlx::query("UPDATE mail_messages SET body_html = $2 WHERE id = $1").bind(id).bind(&html).execute(&st.db).await;
-    Some(html)
+    }
 }
 
 async fn get_message(
@@ -440,7 +459,7 @@ async fn get_message(
     let owner = user.owner_id();
     let mut msg = sqlx::query_as::<_, MailMessage>(
         "SELECT m.id, m.account_id, a.label AS account_label, m.from_name, m.from_email, m.subject, m.snippet,
-                m.received_at, m.is_read, m.category, s.id AS suggestion_id, m.folder, m.to_text, m.body_text, m.body_html
+                m.received_at, m.is_read, m.category, s.id AS suggestion_id, m.folder, m.to_text, m.body_text, m.body_html, m.unsubscribe_url
            FROM mail_messages m
            JOIN mail_accounts a ON a.id = m.account_id
            LEFT JOIN mail_suggestions s ON s.message_id = m.id
@@ -453,6 +472,13 @@ async fn get_message(
     .ok_or_else(ApiError::not_found)?;
     if msg.body_html.is_none() {
         msg.body_html = fetch_missing_html(&st, &id).await;
+    }
+    let conferida: Option<bool> = sqlx::query_scalar("SELECT unsubscribe_checked FROM mail_messages WHERE id = $1")
+        .bind(&id)
+        .fetch_optional(&st.db)
+        .await?;
+    if conferida == Some(false) {
+        msg.unsubscribe_url = fetch_missing_unsubscribe(&st, &id).await;
     }
     // "Lida" vale só aqui no app: a caixa no servidor IMAP não é alterada.
     sqlx::query("UPDATE mail_messages SET is_read = true WHERE id = $1")

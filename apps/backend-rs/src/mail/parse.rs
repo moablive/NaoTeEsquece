@@ -25,6 +25,21 @@ pub struct ParsedMail {
     pub sent_at: Option<NaiveDateTime>,
     /// Lista, newsletter ou resposta automática (cabeçalhos List-*, Precedence, Auto-Submitted).
     pub is_bulk: bool,
+    /// Onde cancelar a inscrição (cabeçalho List-Unsubscribe): https de preferência, senão mailto.
+    pub unsubscribe_url: Option<String>,
+}
+
+/// `List-Unsubscribe: <mailto:x@y>, <https://z/sair>` → o melhor destino. Só http(s) e mailto: nada de `javascript:` etc.
+pub fn escolher_unsubscribe(cabecalho: &str) -> Option<String> {
+    let opcoes: Vec<&str> = cabecalho
+        .split('<')
+        .skip(1)
+        .filter_map(|p| p.split('>').next())
+        .map(str::trim)
+        .filter(|u| u.len() <= 2000 && !u.chars().any(char::is_control))
+        .collect();
+    let com = |prefixo: &str| opcoes.iter().find(|u| u.to_ascii_lowercase().starts_with(prefixo));
+    com("https://").or_else(|| com("http://")).or_else(|| com("mailto:")).map(|u| (*u).to_string())
 }
 
 fn clip(s: &str, max: usize) -> String {
@@ -136,6 +151,8 @@ pub fn parse(raw: &[u8]) -> Option<ParsedMail> {
         || header("Precedence").is_some_and(|p| p == "bulk" || p == "list" || p == "junk")
         || header("Auto-Submitted").is_some_and(|v| v != "no");
 
+    let unsubscribe_url = msg.header_raw("List-Unsubscribe").and_then(escolher_unsubscribe);
+
     Some(ParsedMail {
         message_id: msg.message_id().map(|m| clip(m, 300)),
         from_name,
@@ -150,6 +167,7 @@ pub fn parse(raw: &[u8]) -> Option<ParsedMail> {
             .and_then(|d| DateTime::from_timestamp(d.to_timestamp(), 0))
             .map(|d| d.naive_utc()),
         is_bulk,
+        unsubscribe_url,
     })
 }
 
@@ -177,6 +195,17 @@ mod tests {
     fn list_headers_mark_bulk() {
         let raw = "From: n@loja.com\r\nSubject: Promo\r\nList-Unsubscribe: <mailto:x@loja.com>\r\n\r\nOferta\r\n";
         assert!(parse(raw.as_bytes()).unwrap().is_bulk);
+    }
+
+    #[test]
+    fn unsubscribe_prefere_https_e_ignora_esquemas_perigosos() {
+        assert_eq!(
+            escolher_unsubscribe("<mailto:sair@loja.com>, <https://loja.com/sair?u=1>").as_deref(),
+            Some("https://loja.com/sair?u=1")
+        );
+        assert_eq!(escolher_unsubscribe("<mailto:sair@loja.com?subject=unsubscribe>").as_deref(), Some("mailto:sair@loja.com?subject=unsubscribe"));
+        assert_eq!(escolher_unsubscribe("<javascript:alert(1)>"), None);
+        assert_eq!(escolher_unsubscribe("sem colchetes https://x.com"), None);
     }
 
     #[test]

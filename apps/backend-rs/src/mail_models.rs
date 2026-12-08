@@ -57,6 +57,8 @@ pub struct MailMessage {
     pub body_text: String,
     /// HTML limpo para exibir como no original; vazio/ausente = mostrar só o texto.
     pub body_html: Option<String>,
+    /// Link para cancelar a inscrição (newsletters e listas); o app abre no navegador de quem lê.
+    pub unsubscribe_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
