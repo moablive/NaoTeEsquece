@@ -441,6 +441,24 @@
             </button>
           </div>
 
+          <!-- Painel inicial: a tela que abre ao entrar -->
+          <h3 class="text-[11px] font-bold text-[var(--muted)] uppercase tracking-wider mb-2">Painel inicial</h3>
+          <p class="text-[12px] text-[var(--muted)] mb-2">A tela que o app abre quando você entra. Vale para este aparelho.</p>
+          <div class="flex flex-wrap gap-2 mb-6" role="radiogroup" aria-label="Painel inicial">
+            <button
+              v-for="p in paineisDisponiveis"
+              :key="p.id"
+              type="button"
+              role="radio"
+              :aria-checked="painelInicial === p.id"
+              class="px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors"
+              :class="painelInicial === p.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--text)]'"
+              @click="escolherPainel(p.id)"
+            >
+              {{ p.nome }}
+            </button>
+          </div>
+
           <!-- Cor de destaque -->
           <h3 class="text-[11px] font-bold text-[var(--muted)] uppercase tracking-wider mb-2">Cor de destaque</h3>
           <div class="flex flex-wrap gap-2.5 items-center pb-4">
@@ -516,6 +534,8 @@ import {
 import ToggleSwitch from './ToggleSwitch.vue';
 import TelegramLinkCard from './TelegramLinkCard.vue';
 import MeuPlano from './MeuPlano.vue';
+import { PAINEIS, gravarPainelInicial, lerPainelInicial, type PainelId } from '@/lib/painelInicial';
+import { useModulosStore } from '@/stores/modulos';
 import SegurancaConta from './SegurancaConta.vue';
 import { useFotoPerfil, emailDoToken, inicialDaConta } from '@/composables/useFotoPerfil';
 import type { NoteReminderSettingsDto } from '@/types/notes';
@@ -572,6 +592,14 @@ const apiBaseUrl = rawBase.startsWith('http')
 
 const push = usePush();
 const theme = useTheme();
+
+const modulosDaConta = useModulosStore();
+const painelInicial = ref<PainelId>(lerPainelInicial());
+const paineisDisponiveis = computed(() => PAINEIS.filter((p) => modulosDaConta.tem(p.modulo)));
+function escolherPainel(id: PainelId) {
+  painelInicial.value = id;
+  gravarPainelInicial(id);
+}
 
 const isCustomAccent = computed(
   () => !accentPresets.includes(theme.accent.value.toLowerCase())

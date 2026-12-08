@@ -737,6 +737,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch, defineAsyncComponent 
 import { useTasksStore } from '@/stores/tasks';
 import { useAuthStore } from '@/stores/auth';
 import { useModulosStore } from '@/stores/modulos';
+import { lerPainelInicial } from '@/lib/painelInicial';
 import type { ModuloId } from '@/lib/planos';
 import { api } from '@/api/client';
 import {
@@ -786,7 +787,7 @@ const tasksStore = useTasksStore();
 const editingTaskId = ref<string | null>(null);
 
 type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail' | 'money';
-const viewMode = ref<ViewMode>('calendar');
+const viewMode = ref<ViewMode>(lerPainelInicial());
 import BuscaPilula from '../components/BuscaPilula.vue';
 const todasAsVisoes: { id: ViewMode; curto: string; label: string; icon: any }[] = [
   { id: 'list', curto: 'Tarefas', label: 'Lista (⌥+⇧1)', icon: QueueListIcon },
