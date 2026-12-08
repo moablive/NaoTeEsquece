@@ -41,7 +41,8 @@ export const PROVEDORES: Provedor[] = [
     dominios: ['outlook.com', 'outlook.com.br', 'hotmail.com', 'hotmail.com.br', 'live.com', 'msn.com'],
     imapHost: 'outlook.office365.com',
     imapPort: 993,
-    dica: 'Com a verificação em duas etapas ligada, use uma senha de app (account.microsoft.com → Segurança). Algumas contas pessoais da Microsoft bloqueiam o acesso por senha; se não conectar, o erro aparece aqui.',
+    dica: 'Com a verificação em duas etapas ligada, use uma senha de app no lugar da senha normal. Algumas contas pessoais da Microsoft bloqueiam o acesso por senha; se não conectar, o erro aparece aqui.',
+    link: { texto: 'Criar senha de app na Microsoft', url: 'https://account.live.com/proofs/AppPassword' },
   },
   {
     id: 'yahoo',
