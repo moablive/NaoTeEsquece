@@ -347,8 +347,23 @@ const hasFilters = computed(
 );
 
 // Só as pastas que sincronizam (as desligadas ficam em "Contas e ajustes"); a Caixa de entrada sempre.
+// Ordem do Gmail oficial: Caixa de entrada, Com estrela, Enviados, Rascunhos, Importante, Todos os e-mails, Spam, Lixeira; as próprias ao fim.
+const ORDEM_PAPEL: Record<MailFolderDto['role'], number> = {
+  inbox: 0,
+  flagged: 1,
+  sent: 2,
+  drafts: 3,
+  important: 4,
+  all: 5,
+  archive: 6,
+  junk: 7,
+  trash: 8,
+  other: 9,
+};
 function foldersOf(accountId: string): MailFolderDto[] {
-  return mail.folders.filter((f) => f.accountId === accountId && (f.enabled || f.role === 'inbox'));
+  return mail.folders
+    .filter((f) => f.accountId === accountId && (f.enabled || f.role === 'inbox'))
+    .sort((a, b) => ORDEM_PAPEL[a.role] - ORDEM_PAPEL[b.role]);
 }
 // ── Renomear a caixa (só o nome mostrado no app; o endereço e o servidor não mudam).
 const renomeandoId = ref<string | null>(null);
