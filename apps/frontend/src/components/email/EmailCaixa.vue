@@ -159,10 +159,39 @@
           <template v-else>Nada por aqui ainda. A primeira sincronização pode levar alguns minutos.</template>
         </div>
 
-        <ul v-else>
-          <li v-for="m in mail.messages" :key="m.id">
+        <div
+          v-if="selecionadas.size"
+          class="sticky top-0 z-10 flex flex-wrap items-center gap-2 px-3 py-2 bg-[var(--bg-card)] border-b border-[var(--border-soft)] text-[12px]"
+        >
+          <span class="font-medium text-[var(--text)]">{{ selecionadas.size }} selecionado{{ selecionadas.size > 1 ? 's' : '' }}</span>
+          <button class="text-[var(--accent)] hover:underline" @click="selecionarTodas">Selecionar todos</button>
+          <button class="text-[var(--muted)] hover:text-[var(--text)]" @click="limparSelecao">Limpar</button>
+          <button
+            class="ml-auto px-3 py-1 rounded-full font-medium flex items-center gap-1.5 bg-[#ff3b30]/15 text-[#ff3b30] hover:bg-[#ff3b30]/25 disabled:opacity-50"
+            :disabled="apagando"
+            @click="apagarSelecionadas"
+          >
+            <TrashIcon class="w-4 h-4" /> Apagar
+          </button>
+        </div>
+
+        <ul v-if="mail.messages.length">
+          <li v-for="m in mail.messages" :key="m.id" class="flex items-stretch border-b border-[var(--border-soft)]">
+            <label
+              class="w-9 shrink-0 flex items-start justify-center pt-4 cursor-pointer"
+              title="Selecionar (Shift marca um intervalo)"
+              @click.stop
+            >
+              <input
+                type="checkbox"
+                class="w-4 h-4 accent-[var(--accent)] cursor-pointer"
+                :checked="selecionadas.has(m.id)"
+                :aria-label="`Selecionar e-mail de ${senderName(m)}`"
+                @click="alternarSelecao(m.id, $event as MouseEvent)"
+              />
+            </label>
             <button
-              class="w-full text-left px-4 py-3 border-b border-[var(--border-soft)] hover:bg-[var(--bg-hover)] transition-colors"
+              class="flex-1 min-w-0 text-left pr-4 py-3 border-[var(--border-soft)] hover:bg-[var(--bg-hover)] transition-colors"
               :class="[mail.activeMessage?.id === m.id ? 'bg-[var(--bg-hover)]' : '', arrastando?.id === m.id ? 'opacity-40' : '']"
               draggable="true"
               title="Arraste para uma pasta da conta para mover"
@@ -320,7 +349,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon, NoSymbolIcon } from '@heroicons/vue/24/outline';
 import BuscaPilula from '../BuscaPilula.vue';
 import ProvedorLogo from '@/components/email/ProvedorLogo.vue';
@@ -686,6 +715,19 @@ const linkCancelarInscricao = computed(() => {
   return url && /^(https?:|mailto:)/i.test(url) ? url : null;
 });
 
+const estaNaLixeira = (m: { accountId: string; folder: string }) =>
+  mail.folders.some((f) => f.accountId === m.accountId && f.folder === m.folder && f.role === 'trash');
+
+/** Depois de apagar `ids`: a mensagem seguinte da lista (ou a anterior, se era a última) que continua lá. */
+function proximaDepoisDeApagar(ids: Set<string>): string | null {
+  const lista = mail.messages;
+  const ativa = mail.activeMessage?.id;
+  const i = ativa ? lista.findIndex((m) => m.id === ativa) : -1;
+  if (i === -1) return null;
+  const depois = lista.slice(i + 1).find((m) => !ids.has(m.id));
+  return (depois ?? [...lista.slice(0, i)].reverse().find((m) => !ids.has(m.id)))?.id ?? null;
+}
+
 async function apagar() {
   const m = mail.activeMessage;
   if (!m || apagando.value) return;
@@ -698,12 +740,75 @@ async function apagar() {
       tone: 'aviso',
     }))
   ) return;
+  await apagarIds([m.id]);
+}
+
+// ── Seleção em lote: caixinha em cada linha (Shift marca um intervalo).
+const selecionadas = ref<Set<string>>(new Set());
+let ultimaMarcada: string | null = null;
+
+function alternarSelecao(id: string, ev: MouseEvent) {
+  const s = new Set(selecionadas.value);
+  const marcar = !s.has(id);
+  if (ev.shiftKey && ultimaMarcada) {
+    const ids = mail.messages.map((m) => m.id);
+    const [a, b] = [ids.indexOf(ultimaMarcada), ids.indexOf(id)];
+    if (a !== -1 && b !== -1) {
+      for (const x of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) marcar ? s.add(x) : s.delete(x);
+    }
+  } else if (marcar) s.add(id);
+  else s.delete(id);
+  ultimaMarcada = id;
+  selecionadas.value = s;
+}
+function selecionarTodas() {
+  selecionadas.value = new Set(mail.messages.map((m) => m.id));
+}
+function limparSelecao() {
+  selecionadas.value = new Set();
+  ultimaMarcada = null;
+}
+// Some da seleção o que saiu da lista (apagado, trocou de pasta ou de filtro).
+watch(
+  () => mail.messages,
+  (lista) => {
+    if (!selecionadas.value.size) return;
+    const existentes = new Set(lista.map((m) => m.id));
+    const restantes = [...selecionadas.value].filter((id) => existentes.has(id));
+    if (restantes.length !== selecionadas.value.size) selecionadas.value = new Set(restantes);
+  },
+);
+
+async function apagarSelecionadas() {
+  const ids = [...selecionadas.value];
+  if (!ids.length || apagando.value) return;
+  const alguma = mail.messages.some((m) => selecionadas.value.has(m.id) && estaNaLixeira(m));
+  const confirmado = await dialog.confirm({
+    title: alguma ? 'Apagar de vez' : 'Apagar e-mails',
+    message: alguma
+      ? `Apagar ${ids.length} e-mail${ids.length > 1 ? 's' : ''}? Os que já estão na lixeira somem de vez e isso não pode ser desfeito.`
+      : `Mover ${ids.length} e-mail${ids.length > 1 ? 's' : ''} para a lixeira?`,
+    confirmText: 'Apagar',
+    tone: 'aviso',
+  });
+  if (!confirmado) return;
+  await apagarIds(ids);
+}
+
+/** Apaga e, se a mensagem aberta estava entre elas, passa sozinho para a seguinte. */
+async function apagarIds(ids: string[]) {
   apagando.value = true;
   openError.value = '';
+  const conjunto = new Set(ids);
+  const aberta = mail.activeMessage?.id;
+  const proxima = aberta && conjunto.has(aberta) ? proximaDepoisDeApagar(conjunto) : null;
   try {
-    await mail.deleteMessage(m.id);
-  } catch (e) {
-    openError.value = mailErrorText(e, 'Não consegui apagar esse e-mail.');
+    const { apagadas, falhas } = await mail.deleteMessages(ids);
+    if (falhas) {
+      openError.value = `Não consegui apagar ${falhas} de ${apagadas + falhas} e-mails.`;
+    }
+    if (apagadas) limparSelecao();
+    if (proxima && mail.messages.some((m) => m.id === proxima)) await open(proxima);
   } finally {
     apagando.value = false;
   }

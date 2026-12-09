@@ -144,6 +144,22 @@ export const useMailStore = defineStore('mail', {
       void this.fetchFolders();
       return { permanent: r.permanent };
     },
+    /** Apaga várias de uma vez (uma busca de pastas no fim). Devolve quantas apagou e quantas falharam. */
+    async deleteMessages(ids: string[]): Promise<{ apagadas: number; falhas: number }> {
+      let apagadas = 0;
+      let falhas = 0;
+      for (const id of ids) {
+        try {
+          await api.delete(`/mail/messages/${id}`);
+          this.soltarMensagem(id);
+          apagadas++;
+        } catch {
+          falhas++;
+        }
+      }
+      void this.fetchFolders();
+      return { apagadas, falhas };
+    },
     async moveMessage(id: string, folder: string) {
       await api.post(`/mail/messages/${id}/move`, { folder });
       this.soltarMensagem(id);
