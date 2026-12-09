@@ -4,12 +4,16 @@
 //! tamanhos limitados.
 
 use chrono::{DateTime, NaiveDateTime};
-use mail_parser::{MessageParser, PartType};
+use base64::Engine;
+use mail_parser::{Message, MessageParser, MimeHeaders, PartType};
 
 pub const MAX_BODY_CHARS: usize = 20_000;
 /// Teto do HTML guardado para exibição (depois de limpo).
 const MAX_HTML_CHARS: usize = 300_000;
 const SNIPPET_CHARS: usize = 200;
+/// Imagens embutidas (`cid:`) viram `data:` no HTML: teto por imagem e no total da mensagem.
+const MAX_CID_IMG_BYTES: usize = 400_000;
+const MAX_CID_TOTAL_BYTES: usize = 800_000;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ParsedMail {
@@ -71,6 +75,32 @@ pub fn sanitize_html(raw: &str) -> String {
         return String::new();
     }
     clean
+}
+
+/// Troca `cid:<id>` das imagens embutidas por um marcador https (que o `sanitize_html` aceita) e devolve, ao lado, o
+/// `data:` de cada marcador. Só PNG, JPEG, GIF e WebP (nada de SVG) e com teto de tamanho; o resto fica sem imagem.
+fn marcar_cids(html: &str, msg: &Message) -> (String, Vec<(String, String)>) {
+    let mut out = html.to_string();
+    let mut dados = Vec::new();
+    let mut total = 0usize;
+    for part in msg.attachments() {
+        let Some(cid) = part.content_id().map(|c| c.trim().trim_matches(|ch| ch == '<' || ch == '>')) else { continue };
+        let tipo = part.content_type().map(|t| format!("{}/{}", t.ctype(), t.subtype().unwrap_or("")).to_ascii_lowercase());
+        let Some(tipo) = tipo.filter(|t| matches!(t.as_str(), "image/png" | "image/jpeg" | "image/jpg" | "image/gif" | "image/webp")) else { continue };
+        let bytes = part.contents();
+        if cid.is_empty() || bytes.is_empty() || bytes.len() > MAX_CID_IMG_BYTES || total + bytes.len() > MAX_CID_TOTAL_BYTES {
+            continue;
+        }
+        let alvo = format!("cid:{cid}");
+        if !out.contains(&alvo) {
+            continue;
+        }
+        total += bytes.len();
+        let marcador = format!("https://cid.invalid/{}", dados.len());
+        out = out.replace(&alvo, &marcador);
+        dados.push((marcador, format!("data:{tipo};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))));
+    }
+    (out, dados)
 }
 
 fn escape_html(s: &str) -> String {
@@ -138,7 +168,12 @@ pub fn parse(raw: &[u8]) -> Option<ParsedMail> {
     let body_text = clean_body(&body);
     let has_html = msg.html_body.iter().any(|i| matches!(msg.parts.get(*i as usize).map(|p| &p.body), Some(PartType::Html(_))));
     let body_html = if has_html {
-        msg.body_html(0).map(|h| sanitize_html(&h)).unwrap_or_default()
+        msg.body_html(0)
+            .map(|h| {
+                let (marcado, dados) = marcar_cids(&h, &msg);
+                dados.iter().fold(sanitize_html(&marcado), |html, (m, d)| html.replace(m.as_str(), d))
+            })
+            .unwrap_or_default()
     } else if body.trim().is_empty() {
         String::new()
     } else {
@@ -218,6 +253,14 @@ mod tests {
         for ruim in ["<script", "alert(1)", "onload", "onerror", "javascript:", "<form", "<iframe", "<input"] {
             assert!(!h.contains(ruim), "sobrou {ruim}: {h}");
         }
+    }
+
+    #[test]
+    fn cid_image_becomes_data_uri() {
+        let raw = "From: a@b.com\r\nSubject: h\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=\"B\"\r\n\r\n--B\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>oi</p><img src=\"cid:logo1\" alt=\"Logo\"><img src=\"cid:nao-existe\">\r\n--B\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <logo1>\r\nContent-Disposition: inline\r\n\r\niVBORw0KGgo=\r\n--B--\r\n";
+        let h = parse(raw.as_bytes()).unwrap().body_html;
+        assert!(h.contains("src=\"data:image/png;base64,iVBORw0KGgo=\""), "{h}");
+        assert!(!h.contains("cid:logo1") && !h.contains("cid.invalid"), "{h}");
     }
 
     #[test]
