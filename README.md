@@ -197,7 +197,7 @@ flowchart LR
 ```
 
 > [!NOTE]
-> O PostgreSQL é um **container externo compartilhado** (`server_db_postgres`). O TodoAPP usa um **database dedicado** `todo_bot` para isolar de outras aplicações na mesma instância.
+> O PostgreSQL é um **container externo compartilhado** (`server_db_postgres`). O Não Te Esquece (ex-TodoAPP) usa um **database dedicado** `naoteesquece` (era `todoapp` até 09/12/2026) para isolar de outras aplicações na mesma instância.
 
 ---
 
@@ -408,7 +408,7 @@ O MoneyAPP deixou de ser um app separado: ele é a aba **Dinheiro** (atalho ⌥+
 
 | Parte | Onde |
 | ----- | ---- |
-| Back-end | `apps/backend-rs/src/money/**`, rotas em `/api/money/*` (e `/api/bot/money/*` para o bot); migração `0010_money.sql` cria as tabelas `money_*` no banco `todoapp` |
+| Back-end | `apps/backend-rs/src/money/**`, rotas em `/api/money/*` (e `/api/bot/money/*` para o bot); migração `0010_money.sql` cria as tabelas `money_*` no banco `naoteesquece` (ex-`todoapp`) |
 | Front-end | `apps/frontend/src/components/money/**` (lazy, só baixa ao abrir a aba), stores/lib/composables em `*/money/`; link público `/share/:token` (`MoneySharedView.vue`) |
 | Bot do Telegram | `apps/bot-rs/src/money/**`: `/dinheiro`, `/registrar`, voz, relatórios e gráficos dentro do bot do TodoAPP |
 | Dados | Copiados do banco `moneyapp` em 04/12/2026 por `apps/backend-rs/scripts/money-migrar-dados.sh` (ensaio por padrão, `--aplicar` grava; conferência de contagem e saldo). Dono pelo LoginHUB do TodoAPP (app 4), casado por e-mail |

@@ -1,5 +1,5 @@
 # =============================================================================
-# TodoAPP — only application services. PostgreSQL is intentionally OMITTED:
+# Não Te Esquece (ex-TodoAPP) — only application services. PostgreSQL is intentionally OMITTED:
 # we attach to the pre-existing `awlsrvDB_postgres` container via the shared
 # external network `awl_network`.
 #
@@ -34,6 +34,7 @@ services:
     networks:
       awl_network:
         aliases:
+        # Aliases antigos (todoapp_*, lbs_todoapp_*) ficam: a rota da Cloudflare (todo.) aponta para lbs_todoapp_frontend.
         - todoapp_backend
         - lbs_todoapp_backend
     expose:
