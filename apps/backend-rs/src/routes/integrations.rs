@@ -1,4 +1,4 @@
-//! Camadas de outros apps no calendário (MoneyAPP e Astral Wave Label).
+//! Camada do Dinheiro (MoneyAPP) no calendário.
 //!
 //! O vínculo é uma linha em `user_integrations` cadastrada uma a uma: no hub a
 //! unicidade é `(email, app_id)`, então a mesma pessoa tem um id por app. Sem a
@@ -21,27 +21,12 @@ use crate::money::error::AppError as MoneyError;
 use crate::money::routes::{calendar as calendario, loans as emprestimos, transactions as transacoes};
 use crate::state::AppState;
 
-/// Astral Wave Label = aplicativo 8 no LoginHUB (o MoneyAPP virou módulo do próprio TodoAPP).
-const ASTRALWAVE_APP_ID: i32 = 8;
-
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/moneyapp/status", get(moneyapp_status))
         .route("/moneyapp/calendar", get(moneyapp_calendar))
         .route("/moneyapp/receipt/{id}", get(moneyapp_receipt))
         .route("/moneyapp/foto", get(moneyapp_foto))
-        .route("/astralwave/status", get(astralwave_status))
-        .route("/astralwave/calendar", get(astralwave_calendar))
-}
-
-async fn link(st: &AppState, owner: &str, app_id: i32) -> Result<Option<i32>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT app_user_id FROM user_integrations WHERE loginhub_id = $1 AND app_id = $2",
-    )
-    .bind(owner)
-    .bind(app_id)
-    .fetch_optional(&st.db)
-    .await
 }
 
 fn missing_range() -> ApiError {
@@ -119,45 +104,4 @@ async fn moneyapp_receipt(
     } else {
         emprestimos::enviar_recibo(&st, dono_money(&user), &caps[2], false).await
     }
-}
-
-async fn astralwave_status(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Value>> {
-    let linked = st.config.astralwave_service_key.is_some()
-        && link(&st, &user.owner_id(), ASTRALWAVE_APP_ID)
-            .await?
-            .is_some();
-    Ok(Json(json!({ "linked": linked })))
-}
-
-/// A agenda de lançamentos da Astral Wave. Os releases continuam morando lá e são
-/// lidos na hora, sem cópia; o recorte do que a pessoa pode ver é decidido do outro lado.
-async fn astralwave_calendar(
-    State(st): State<AppState>,
-    user: AuthUser,
-    Query(q): Query<HashMap<String, String>>,
-) -> ApiResult<Json<Value>> {
-    let (start, end) = range(&q)?;
-    let (Some(app_user_id), Some(key)) = (
-        link(&st, &user.owner_id(), ASTRALWAVE_APP_ID).await?,
-        st.config.astralwave_service_key.clone(),
-    ) else {
-        return Ok(Json(json!([])));
-    };
-
-    let res = st
-        .http
-        .get(format!("{}/api/calendar", st.config.astralwave_url))
-        .query(&[("start", start), ("end", end)])
-        .header("x-api-key", key)
-        .header("x-user-id", app_user_id.to_string())
-        .send()
-        .await?;
-    if !res.status().is_success() {
-        tracing::error!(status = %res.status(), "Astral Wave API respondeu erro");
-        return Err(ApiError::Body(
-            StatusCode::BAD_GATEWAY,
-            json!({ "error": "Failed to fetch from Astral Wave" }),
-        ));
-    }
-    Ok(Json(res.json().await?))
 }

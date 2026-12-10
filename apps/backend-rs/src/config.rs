@@ -16,7 +16,6 @@ pub struct Config {
     pub loginhub_app_id: i64,
     pub loginhub_api_url: String,
     pub bot_service_key: Option<String>,
-    pub astralwave_service_key: Option<String>,
     pub allow_legacy_bot_delegation: bool,
     pub trust_edge_service_key: bool,
     pub telegram_bot_username: Option<String>,
@@ -31,7 +30,6 @@ pub struct Config {
     pub vapid_public_key: Option<String>,
     pub vapid_private_key: Option<String>,
     pub vapid_subject: String,
-    pub astralwave_url: String,
     pub app_version: String,
     pub app_build_date: Option<String>,
     /// Chave AES-256 (base64, 32 bytes) que cifra as senhas das caixas; sem ela o módulo de e-mail fica desligado.
@@ -116,7 +114,6 @@ impl Config {
             loginhub_api_url: opt("LOGINHUB_API_URL")
                 .unwrap_or_else(|| "http://server_loginhub_backend:3000/api".into()),
             bot_service_key,
-            astralwave_service_key: opt("ASTRALWAVE_SERVICE_KEY"),
             allow_legacy_bot_delegation: bool_env("ALLOW_LEGACY_BOT_DELEGATION", true),
             trust_edge_service_key: bool_env("TRUST_EDGE_SERVICE_KEY", false),
             telegram_bot_username: opt("TELEGRAM_BOT_USERNAME"),
@@ -131,7 +128,6 @@ impl Config {
             vapid_public_key: opt("VAPID_PUBLIC_KEY"),
             vapid_private_key: opt("VAPID_PRIVATE_KEY"),
             vapid_subject: opt("VAPID_SUBJECT").unwrap_or_else(|| "mailto:admin@astralwavelabel.com".into()),
-            astralwave_url: opt("ASTRALWAVE_URL").unwrap_or_else(|| "http://astralwave_api:3000".into()),
             app_version: opt("APP_VERSION").unwrap_or_else(|| "0.0.0".into()),
             app_build_date: opt("APP_BUILD_DATE"),
             mail_secret_key,

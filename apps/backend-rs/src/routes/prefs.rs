@@ -16,7 +16,6 @@ pub fn router() -> Router<AppState> {
 
 const DEFAULT_MONEY: &str = "#30d158";
 const DEFAULT_HOLIDAY: &str = "#6b7280";
-const DEFAULT_ASTRAL: &str = "#a855f7";
 
 #[derive(Debug, FromRow)]
 struct PrefsRow {
@@ -25,8 +24,6 @@ struct PrefsRow {
     moneyapp_color: Option<String>,
     show_holidays: bool,
     holiday_color: Option<String>,
-    show_astralwave_events: bool,
-    astralwave_color: Option<String>,
     ics_export_token: Option<String>,
 }
 
@@ -38,8 +35,6 @@ struct PrefsOut {
     money_app_color: String,
     show_holidays: bool,
     holiday_color: String,
-    show_astral_wave_events: bool,
-    astral_wave_color: String,
     ics_export_token: Option<String>,
 }
 
@@ -52,8 +47,6 @@ impl PrefsOut {
                 money_app_color: r.moneyapp_color.unwrap_or_else(|| DEFAULT_MONEY.into()),
                 show_holidays: r.show_holidays,
                 holiday_color: r.holiday_color.unwrap_or_else(|| DEFAULT_HOLIDAY.into()),
-                show_astral_wave_events: r.show_astralwave_events,
-                astral_wave_color: r.astralwave_color.unwrap_or_else(|| DEFAULT_ASTRAL.into()),
                 ics_export_token: r.ics_export_token,
             },
             None => Self {
@@ -62,8 +55,6 @@ impl PrefsOut {
                 money_app_color: DEFAULT_MONEY.into(),
                 show_holidays: true,
                 holiday_color: DEFAULT_HOLIDAY.into(),
-                show_astral_wave_events: true,
-                astral_wave_color: DEFAULT_ASTRAL.into(),
                 ics_export_token: None,
             },
         }
@@ -71,7 +62,7 @@ impl PrefsOut {
 }
 
 const COLUMNS: &str = "kanban_lists, show_moneyapp_events, moneyapp_color, show_holidays, holiday_color, \
-                       show_astralwave_events, astralwave_color, ics_export_token";
+                       ics_export_token";
 
 async fn get_prefs(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<PrefsOut>> {
     let owner = user.owner_id();
@@ -100,8 +91,6 @@ struct UpdatePrefs {
     money_app_color: Option<String>,
     show_holidays: Option<bool>,
     holiday_color: Option<String>,
-    show_astral_wave_events: Option<bool>,
-    astral_wave_color: Option<String>,
 }
 
 async fn patch_prefs(
@@ -132,17 +121,11 @@ async fn patch_prefs(
     if p.holiday_color.is_some() {
         updates.push("holiday_color = EXCLUDED.holiday_color");
     }
-    if p.show_astral_wave_events.is_some() {
-        updates.push("show_astralwave_events = EXCLUDED.show_astralwave_events");
-    }
-    if p.astral_wave_color.is_some() {
-        updates.push("astralwave_color = EXCLUDED.astralwave_color");
-    }
 
     let sql = format!(
         "INSERT INTO user_prefs (user_id, kanban_lists, show_moneyapp_events, moneyapp_color, show_holidays, \
-                                 holiday_color, show_astralwave_events, astralwave_color) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) \
+                                 holiday_color) \
+         VALUES ($1,$2,$3,$4,$5,$6) \
          ON CONFLICT (user_id) DO UPDATE SET {} \
          RETURNING {COLUMNS}",
         updates.join(", ")
@@ -155,8 +138,6 @@ async fn patch_prefs(
         .bind(p.money_app_color.unwrap_or_else(|| DEFAULT_MONEY.into()))
         .bind(p.show_holidays.unwrap_or(true))
         .bind(p.holiday_color.unwrap_or_else(|| DEFAULT_HOLIDAY.into()))
-        .bind(p.show_astral_wave_events.unwrap_or(true))
-        .bind(p.astral_wave_color.unwrap_or_else(|| DEFAULT_ASTRAL.into()))
         .fetch_one(&st.db)
         .await?;
 

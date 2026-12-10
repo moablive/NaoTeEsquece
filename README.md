@@ -111,13 +111,6 @@ Fala → **Whisper `large-v3-turbo`** (Groq) → **OmniRoute** → compromisso. 
 ### 🔗 Financeiro no calendário (ex-MoneyAPP)
 Lançamentos financeiros do **MoneyAPP** aparecem no calendário com o **logo do Money** (toggle "MoneyAPP"): clique abre a modal **Detalhes da Transação** (valor, categoria, status e **comprovante** — imagem/PDF via proxy), vários lançamentos no mesmo dia viram um chip **"N lançamentos"** com modal de lista e total do dia. As tarefas do TodoAPP aparecem no dashboard do Money. Ver a seção [Integração com MoneyAPP](#-integração-com-moneyapp).
 
-### 🔗 Integração Astral Wave
-A agenda de lançamentos da **Astral Wave Label** aparece no calendário com o **logo do selo** (toggle "Astral Wave"): clique abre modal **Detalhes do Lançamento** (obra, artista, data, formato e status), vários releases no mesmo dia viram um chip **"N lançamentos"** com modal de lista. Data já fechada sai como **Agendado**; pedido de DJ ainda sem aval da label sai como **Solicitado**, em âmbar. Ver a seção [Integração com Astral Wave](#-integração-com-astral-wave).
-
-</td>
-</tr>
-</table>
-
 ### 🎨 Destaques de UX
 
 <p align="center">
@@ -219,7 +212,6 @@ erDiagram
     varchar user_id PK
     jsonb kanban_lists
     boolean show_moneyapp_events
-    boolean show_astralwave_events
     timestamptz updated_at
   }
   reminder_settings {
@@ -295,15 +287,13 @@ erDiagram
 | | `PATCH` | `/api/groups/:id` | Atualiza grupo (nome, cor, ícone) |
 | | `DELETE` | `/api/groups/:id` | **Remove grupo** |
 | | `POST` | `/api/groups/reorder` | Reordena grupos (drag-and-drop) |
-| ⚙️ **Prefs** | `GET`/`PATCH` | `/api/prefs` | `{ kanbanLists, showMoneyAppEvents, showAstralWaveEvents }` (toggles do calendário, com a cor de cada camada; `kanbanLists` está sem uso desde que o Kanban passou a ler as listas da sidebar) |
+| ⚙️ **Prefs** | `GET`/`PATCH` | `/api/prefs` | `{ kanbanLists, showMoneyAppEvents }` (toggles do calendário, com a cor de cada camada; `kanbanLists` está sem uso desde que o Kanban passou a ler as listas da sidebar) |
 | 🔔 **Reminders** | `GET`/`PATCH` | `/api/reminders` | Configuração de lembretes (horário/30min/7dias · telegram/push · `displayName` usado pelo bot) |
 | 📲 **Push** | `GET` | `/api/push/public-key` | VAPID public key |
 | | `POST` | `/api/push/subscribe` | Registra subscription do Service Worker |
 | | `POST` | `/api/push/unsubscribe` | Remove subscription |
 | 🔗 **Integrations** | `GET` | `/api/integrations/moneyapp/calendar` | Lançamentos do MoneyAPP (`?start&end`) — ver [integração](#-integração-com-moneyapp) |
 | | `GET` | `/api/integrations/moneyapp/receipt/:id` | Comprovante de um lançamento (`tx-<uuid>` ou `loan-<uuid>`) — proxy que streama imagem/PDF do Money |
-| | `GET` | `/api/integrations/astralwave/status` | A conta tem vínculo com a Astral Wave? Decide se o chip é desenhado |
-| | `GET` | `/api/integrations/astralwave/calendar` | Releases da Astral Wave (`?start&end`) ver [integração](#-integração-com-astral-wave) |
 | 🤖 **Bot** (interno) | `GET` | `/api/bot/tasks` | `?telegramId&start&end` · requer header `x-api-key: BOT_SERVICE_KEY` (consumido pelo MoneyAPP e pelo bot) |
 | ❤️ **Health** | `GET` | `/health` | Healthcheck do container |
 
@@ -380,7 +370,6 @@ A regra é uma só, e vale para as três camadas:
 |---|---|---|
 | Tarefas | `task_groups.color` | paleta ao criar/editar a lista, na sidebar |
 | MoneyAPP | `categories.color`, entregue no `/api/calendar` | paleta do `NewCategoryModal` **no MoneyAPP** |
-| Astral Wave | *não tem* — o tipo do release (Single, EP) não é algo que se pinte | cai na cor da camada, em Preferências |
 | Feriados | *não tem* | `user_prefs.holiday_color` |
 
 Quem resolve isso é `corDaCategoria(task)` em `CalendarView.vue`, e ela existe
@@ -389,7 +378,6 @@ porque **cada camada guarda a cor num formato diferente**:
 - o MoneyAPP manda hex pronto (`#eab308`);
 - o TodoAPP guarda **classe do Tailwind** (`bg-[#ff9500]`), que não vale como
   valor CSS — daí o recorte do hex;
-- a Astral Wave devolve `null` e cai em `corDaCamada(task)`.
 
 **Peso visual, de propósito diferente por camada:** lançamento, release e feriado
 pintam o chip inteiro; tarefa recebe só um véu de 16% da cor do grupo. A grade
@@ -420,48 +408,6 @@ O MoneyAPP deixou de ser um app separado: ele é a aba **Dinheiro** (atalho ⌥+
 **Ícone do PWA**: o TodoAPP usa os ícones do antigo MoneyAPP (`public/logo/icon-*.png`, `apple-touch-icon-180.png`).
 
 **Fora do escopo**: login/2FA/biometria próprios do MoneyAPP (vale o login do LoginHUB) e a página de venda por assinatura `/assine`.
-
-## 🔗 Integração com Astral Wave
-
-Mesma forma do vínculo com o MoneyAPP — e de propósito: o que muda é o dado que
-atravessa, não o mecanismo. Aqui o TodoAPP **lê** a agenda de lançamentos da
-**Astral Wave Label** (app 8 no LoginHUB) e desenha junto com as tarefas.
-
-| Fluxo | Como |
-| ------- | ----- |
-| **Astral Wave → Todo** (calendário) | `CalendarView` → `GET /api/integrations/astralwave/calendar?start&end` → backend resolve o vínculo em `user_integrations` (`app_id 8`) → `GET http://astralwave_api:3000/api/calendar` com header `x-api-key` (valor de `ASTRALWAVE_SERVICE_KEY`) + `x-user-id: <id do usuário NO label>` |
-| **Astral Wave → Todo** (chip) | `GET /api/integrations/astralwave/status` responde `{ linked }`. Sem vínculo o chip **não é desenhado** — nada de botão morto oferecendo um app que a pessoa não usa |
-
-**Pontos-chave:**
-
-- ⚠️ **O recorte de quem vê o quê é do PROVEDOR, não daqui.** O TodoAPP manda o id
-  e recebe o que aquela conta pode ver. Do lado do label: DJ enxerga os releases
-  do artista vinculado a ele (`site_artists.loginhub_user_id`); a agenda do selo
-  inteiro é só de quem está em `CALENDAR_LABEL_READERS` (`.env` do
-  `astralwavelabel`). Id sem artista recebe **lista vazia**, nunca a agenda dos
-  outros.
-- `ASTRALWAVE_SERVICE_KEY` deve ser **idêntico** nos `.env` do TodoAPP e do
-  `astralwavelabel`, e é **um segredo diferente do `BOT_SERVICE_KEY`** de
-  propósito: a Astral Wave é outra stack, e vazar um não deve entregar o outro.
-  Sem a chave a camada simplesmente não aparece — nenhuma chamada sai.
-- O vínculo em `user_integrations` é **manual** (SQL), como o do MoneyAPP.
-- Contrato do `/api/calendar` do label: itens
-  `{ id: 'release-<uuid>', title, date: 'YYYY-MM-DD', type, status, artist, artistImageUrl, color }`.
-  Release é **data cheia, sem hora** — o front fixa meia-noite LOCAL ao parsear,
-  senão o lançamento aparece um dia antes.
-- Toggle do usuário: `user_prefs.show_astralwave_events` (via `PATCH /api/prefs`),
-  botão "Astral Wave" no header do calendário. Falha do label não quebra o
-  calendário — retorna lista vazia.
-- **UI no calendário**: releases exibem o logo (`/astralwave-logo.png`); o fundo
-  do chip usa a cor da camada (`user_prefs.astralwave_color`, roxo por padrão),
-  porque release **não tem cor por categoria** — o tipo (Single, EP) não é algo
-  que alguém pinte — e a **barrinha lateral carrega o status** (`statusColor`):
-  âmbar para `Solicitado`, roxo para `Agendado`.
-- **Origem e cor são campos separados.** `task.layer`
-  (`'money'` | `'astralwave'`) diz de ONDE o item veio; `task.categoryColor` diz
-  com que COR pintá-lo. Até 07/09/2026 o `categoryColor` acumulava os dois
-  papéis — era a bandeira implícita de "veio do MoneyAPP" — e por isso todo item
-  de camada externa saía da cor da camada, ignorando a categoria.
 
 ## 🐳 Deploy com Docker
 
