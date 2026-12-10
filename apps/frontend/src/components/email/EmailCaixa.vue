@@ -129,10 +129,10 @@
       <div class="flex flex-wrap items-center gap-1.5 mb-3">
         <button
           v-for="c in chips"
-          :key="String(c.value)"
+          :key="c.label"
           class="px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors"
-          :class="mail.filters.category === c.value ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)]'"
-          @click="setCategory(c.value)"
+          :class="chipAtivo(c) ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)]'"
+          @click="setCategory(c.value, c.label)"
         >
           {{ c.label }}
         </button>
@@ -367,6 +367,7 @@ const chips: { value: MailCategory | null; label: string }[] = [
   { value: null, label: 'Todos' },
   { value: 'action_needed', label: 'Ação' },
   { value: 'fyi', label: 'Informativo' },
+  { value: 'fyi', label: 'Atualizações' },
   { value: 'newsletter', label: 'Newsletter' },
   { value: 'noise', label: 'Ruído' },
 ];
@@ -669,7 +670,14 @@ function onSearch() {
   window.clearTimeout(debounce);
   debounce = window.setTimeout(reload, 300);
 }
-function setCategory(c: MailCategory | null) {
+// "Atualizações" filtra o mesmo que "Informativo"; lembra qual dos dois foi clicado para acender só ele.
+const rotuloFyi = ref('Informativo');
+function chipAtivo(c: { value: MailCategory | null; label: string }): boolean {
+  if (mail.filters.category !== c.value) return false;
+  return c.value !== 'fyi' || c.label === rotuloFyi.value;
+}
+function setCategory(c: MailCategory | null, rotulo: string) {
+  if (c === 'fyi') rotuloFyi.value = rotulo;
   mail.filters.category = c;
   reload();
 }
