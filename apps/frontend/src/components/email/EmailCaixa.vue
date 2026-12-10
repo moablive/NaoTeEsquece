@@ -137,20 +137,20 @@
           {{ c.label }}
         </button>
         <button
-          class="px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors"
-          :class="mail.filters.unreadOnly ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)]'"
-          @click="toggleUnread"
-        >
-          Não lidos
-        </button>
-        <button
-          class="ml-auto px-2.5 py-1 rounded-full text-[12px] font-medium flex items-center gap-1.5 bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)] disabled:opacity-50"
+          class="px-2.5 py-1 rounded-full text-[12px] font-medium flex items-center gap-1.5 bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)] disabled:opacity-50"
           :disabled="sincronizando || !mail.accounts.length"
           title="Pede a sincronização de todas as caixas ativas"
           @click="sincronizarTodas"
         >
           <ArrowPathIcon class="w-3.5 h-3.5" :class="sincronizando ? 'animate-spin' : ''" />
           {{ sincronizando ? 'Sincronizando…' : 'Sincronizar todas' }}
+        </button>
+        <button
+          class="px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors"
+          :class="mail.filters.unreadOnly ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)]'"
+          @click="toggleUnread"
+        >
+          Não lidos
         </button>
       </div>
 
@@ -376,9 +376,9 @@ const chips: { value: MailCategory | null; label: string }[] = [
   { value: null, label: 'Todos' },
   { value: 'action_needed', label: 'Ação' },
   { value: 'fyi', label: 'Informativo' },
-  { value: 'fyi', label: 'Atualizações' },
   { value: 'newsletter', label: 'Newsletter' },
   { value: 'noise', label: 'Ruído' },
+  { value: 'fyi', label: 'Atualizações' },
 ];
 
 const hasFilters = computed(
