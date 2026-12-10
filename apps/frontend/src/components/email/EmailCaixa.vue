@@ -143,6 +143,15 @@
         >
           Não lidos
         </button>
+        <button
+          class="ml-auto px-2.5 py-1 rounded-full text-[12px] font-medium flex items-center gap-1.5 bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)] disabled:opacity-50"
+          :disabled="sincronizando || !mail.accounts.length"
+          title="Pede a sincronização de todas as caixas ativas"
+          @click="sincronizarTodas"
+        >
+          <ArrowPathIcon class="w-3.5 h-3.5" :class="sincronizando ? 'animate-spin' : ''" />
+          {{ sincronizando ? 'Sincronizando…' : 'Sincronizar todas' }}
+        </button>
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar rounded-xl bg-[var(--bg-card)] border border-[var(--border-soft)]">
@@ -350,7 +359,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon, NoSymbolIcon } from '@heroicons/vue/24/outline';
+import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon, NoSymbolIcon, ArrowPathIcon } from '@heroicons/vue/24/outline';
 import BuscaPilula from '../BuscaPilula.vue';
 import ProvedorLogo from '@/components/email/ProvedorLogo.vue';
 import { mailErrorText, useMailStore } from '@/stores/mail';
@@ -658,6 +667,22 @@ onBeforeUnmount(() => {
   window.clearTimeout(debounce);
   arrastoLimpa?.();
 });
+
+const sincronizando = ref(false);
+// Pede o sync de todas as caixas ativas e relê a lista quando o worker já deve ter trazido o que faltava.
+async function sincronizarTodas() {
+  sincronizando.value = true;
+  try {
+    const ativas = mail.accounts.filter((a) => a.enabled);
+    const res = await Promise.allSettled(ativas.map((a) => mail.syncAccount(a.id)));
+    const falhas = res.filter((r) => r.status === 'rejected').length;
+    if (falhas) openError.value = `Não consegui pedir a sincronização de ${falhas} caixa${falhas > 1 ? 's' : ''}.`;
+    await new Promise((r) => window.setTimeout(r, 10000));
+    await reload();
+  } finally {
+    sincronizando.value = false;
+  }
+}
 
 async function reload() {
   try {
