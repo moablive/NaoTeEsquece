@@ -790,12 +790,12 @@ type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail' | 'money';
 const viewMode = ref<ViewMode>(lerPainelInicial());
 import BuscaPilula from '../components/BuscaPilula.vue';
 const todasAsVisoes: { id: ViewMode; curto: string; label: string; icon: any }[] = [
-  { id: 'list', curto: 'Tarefas', label: 'Lista (⌥+⇧1)', icon: QueueListIcon },
+  { id: 'list', curto: 'Todo', label: 'Todo (⌥+⇧1)', icon: QueueListIcon },
   { id: 'calendar', curto: 'Agenda', label: 'Calendário (⌥+⇧2)', icon: CalendarDaysIcon },
   { id: 'kanban', curto: 'Kanban', label: 'Kanban (⌥+⇧3)', icon: ViewColumnsIcon },
   { id: 'notes', curto: 'Notas', label: 'Notas (⌥+⇧4)', icon: DocumentTextIcon },
   { id: 'mail', curto: 'E-mail', label: 'E-mail (⌥+⇧5)', icon: EnvelopeIcon },
-  { id: 'money', curto: 'Dinheiro', label: 'Dinheiro (⌥+⇧6)', icon: CurrencyDollarIcon },
+  { id: 'money', curto: 'Money', label: 'Money (⌥+⇧6)', icon: CurrencyDollarIcon },
 ];
 const moduloDaVisao: Record<ViewMode, ModuloId> = {
   list: 'tarefas',

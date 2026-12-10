@@ -7,12 +7,12 @@ import type { ModuloId } from './planos';
 export type PainelId = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail' | 'money';
 
 export const PAINEIS: { id: PainelId; nome: string; modulo: ModuloId }[] = [
-  { id: 'list', nome: 'Tarefas', modulo: 'tarefas' },
+  { id: 'list', nome: 'Todo', modulo: 'tarefas' },
   { id: 'calendar', nome: 'Agenda', modulo: 'tarefas' },
   { id: 'kanban', nome: 'Kanban', modulo: 'tarefas' },
   { id: 'notes', nome: 'Notas', modulo: 'notas' },
   { id: 'mail', nome: 'E-mail', modulo: 'email' },
-  { id: 'money', nome: 'Dinheiro', modulo: 'dinheiro' },
+  { id: 'money', nome: 'Money', modulo: 'dinheiro' },
 ];
 
 export const PAINEL_PADRAO: PainelId = 'calendar';

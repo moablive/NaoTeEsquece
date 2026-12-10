@@ -98,9 +98,9 @@
           @click="toggleTasksVisibility"
           class="flex items-center gap-2 text-[13px] font-semibold pl-2 pr-3 py-1.5 rounded-xl transition-colors border"
           :class="isTasksVisible ? 'bg-[var(--accent)]/20 border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-hover)] border-white/5 text-[var(--muted)] hover:text-white'"
-          title="Exibir tarefas"
+          title="Exibir Todo"
         >
-          <CheckCircleIcon class="w-4 h-4" /><span class="hidden sm:inline">Tarefas</span>
+          <CheckCircleIcon class="w-4 h-4" /><span class="hidden sm:inline">Todo</span>
         </button>
 
         <button
@@ -108,9 +108,9 @@
           @click="toggleMoneyAppVisibility"
           class="flex items-center gap-2 text-[13px] font-semibold pl-2 pr-3 py-1.5 rounded-xl transition-colors border"
           :class="isMoneyAppVisible ? 'bg-[#30d158]/20 border-[#30d158] text-[#30d158]' : 'bg-[var(--bg-hover)] border-white/5 text-[var(--muted)] hover:text-white'"
-          title="Exibir lançamentos do Dinheiro"
+          title="Exibir lançamentos do Money"
         >
-          <CurrencyDollarIcon class="w-4 h-4" /><span class="hidden sm:inline">Dinheiro</span>
+          <CurrencyDollarIcon class="w-4 h-4" /><span class="hidden sm:inline">Money</span>
         </button>
 
         <button
