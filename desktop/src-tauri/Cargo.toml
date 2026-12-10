@@ -1,6 +1,6 @@
 [package]
 name = "naoteesquece-desktop"
-version = "0.1.1"
+version = "0.1.2"
 description = "App do Não Te Esquece para Mac e Windows (Tauri 2): janela própria para naoteesquece.astralwavelabel.com"
 license = "MIT"
 repository = "https://github.com/moablive/NaoTeEsquece"

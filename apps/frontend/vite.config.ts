@@ -7,11 +7,10 @@ export default defineConfig({
   plugins: [
     vue(),
     VitePWA({
-      // Web Push needs a live service worker, so the old self-destroying kill
-      // switch is gone. The stale-build ("FINK") problem came from Workbox
-      // precaching, NOT from having a SW: src/sw.ts registers no fetch handler
-      // and creates no caches (injectionPoint: undefined skips the precache
-      // manifest entirely), so every load still goes straight to the network.
+      // O SW cuida de Web Push e da casca offline (src/sw.js). O bug de build
+      // velha ("FINK") veio do precache do Workbox; aqui nao ha precache: a
+      // navegacao vai a REDE primeiro e o cache so entra quando ela falha,
+      // /assets/* tem hash no nome e /api nunca passa pelo cache.
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.js',

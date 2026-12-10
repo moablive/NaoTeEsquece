@@ -14,6 +14,7 @@
         </div>
 
         <InstalarApp />
+        <CacheOfflinePainel />
 
         <div v-if="isLoading" class="text-[var(--muted)] text-sm py-8 text-center">Carregando…</div>
 
@@ -526,6 +527,7 @@ import { PAINEIS, gravarPainelInicial, lerPainelInicial, type PainelId } from '@
 import { useModulosStore } from '@/stores/modulos';
 import SegurancaConta from './SegurancaConta.vue';
 import InstalarApp from '@/components/InstalarApp.vue';
+import CacheOfflinePainel from '@/components/CacheOfflinePainel.vue';
 import { useFotoPerfil, emailDoToken, inicialDaConta } from '@/composables/useFotoPerfil';
 import type { NoteReminderSettingsDto } from '@/types/notes';
 import { hubCliente } from '@/stores/auth';

@@ -3,7 +3,7 @@
  * instaladores moram nos assets do release `desktop-v<versão>` do repositório
  * público; o build está em `desktop/` (Mac: build.sh, Windows: windows.yml).
  */
-export const VERSAO_APP_DESKTOP = '0.1.1';
+export const VERSAO_APP_DESKTOP = '0.1.2';
 
 const BASE = `https://github.com/moablive/NaoTeEsquece/releases/download/desktop-v${VERSAO_APP_DESKTOP}`;
 

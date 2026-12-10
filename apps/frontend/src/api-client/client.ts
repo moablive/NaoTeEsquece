@@ -1,3 +1,5 @@
+import { cacheavel, estadoOffline, lerResposta, salvarResposta } from '../lib/cacheOffline';
+
 export class ApiError extends Error {
   constructor(public status: number, public body: unknown) {
     super(`HTTP ${status}`);
@@ -50,11 +52,28 @@ async function request<T>(method: string, path: string, body?: unknown, isRetry 
   const token = apiOptions.getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${apiOptions.baseUrl}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${apiOptions.baseUrl}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (erro) {
+    // fetch só rejeita sem resposta (rede fora). Leitura volta do cache offline;
+    // escrita avisa em vez de parecer que salvou.
+    if (method === 'GET' && cacheavel(path)) {
+      const salvo = await lerResposta(path);
+      if (salvo) {
+        estadoOffline.offline = true;
+        estadoOffline.dadosDe = estadoOffline.dadosDe ? Math.min(estadoOffline.dadosDe, salvo.salvoEm) : salvo.salvoEm;
+        return salvo.dados as T;
+      }
+    }
+    if (method !== 'GET') throw new Error('Sem conexão: esta ação precisa de internet.');
+    throw erro;
+  }
+  if (estadoOffline.offline && navigator.onLine) estadoOffline.offline = false;
 
   if (res.status === 401 && !isRetry && (await attemptRefresh())) {
     // Token foi renovado — reexecuta a chamada original com o token novo.
@@ -67,7 +86,9 @@ async function request<T>(method: string, path: string, body?: unknown, isRetry 
   }
   if (!res.ok) throw new ApiError(res.status, await safeJson(res));
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  const dados = (await res.json()) as T;
+  if (method === 'GET') void salvarResposta(path, dados);
+  return dados;
 }
 
 async function requestBlob(path: string, isRetry = false): Promise<Blob> {

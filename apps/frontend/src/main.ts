@@ -6,6 +6,8 @@ import './styles/main.css';
 
 import { setupApi } from './api-client';
 import { useAuthStore } from './stores/auth';
+import { definirEscopoDoCache } from './lib/cacheOffline';
+import { emailDoToken } from './composables/useFotoPerfil';
 
 const pinia = createPinia();
 const app = createApp(App);
@@ -25,6 +27,9 @@ setupApi({
     if (useAuthStore().token) useAuthStore().logout();
   },
 });
+
+// O cache offline é por conta: o escopo é o e-mail do JWT.
+definirEscopoDoCache(() => emailDoToken() || null);
 
 app.use(router).mount('#app');
 

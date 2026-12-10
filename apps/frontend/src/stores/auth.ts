@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { createHubAuth } from '../lib/hubAuthClient';
 import { createCofreEntrada } from '../lib/cofreEntrada';
+import { limparCacheOffline } from '../lib/cacheOffline';
 import type { LoginRequest } from '../models';
 
 const LOGINHUB_API = import.meta.env.VITE_LOGINHUB_API_URL || 'https://loginhub.astralwavelabel.com/api';
@@ -189,10 +190,15 @@ export const useAuthStore = defineStore('auth', {
     },
 
     logout() {
+      // Dados offline de todas as contas saem do aparelho junto com a sessão.
+      const limpeza = limparCacheOffline();
       hub.logout();
       this.token = null;
       this.challengeToken = null;
-      window.location.href = '/login';
+      // A navegação aborta a transação do IndexedDB: espera a limpeza (no máximo 1,5 s).
+      void Promise.race([limpeza, new Promise((r) => setTimeout(r, 1500))]).finally(() => {
+        window.location.href = '/login';
+      });
     },
   },
 });

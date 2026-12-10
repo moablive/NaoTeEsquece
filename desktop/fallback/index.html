@@ -46,8 +46,13 @@
       const limite = setTimeout(() => controle.abort(), 6000);
       try {
         await fetch(SISTEMA + '/', { mode: 'no-cors', cache: 'no-store', signal: controle.signal });
+        try { localStorage.setItem('nte.jaAbriu', '1'); } catch { /* sem storage */ }
         location.replace(SISTEMA + '/');
       } catch {
+        // Já abriu antes: o service worker do site serve a casca guardada e os dados vêm do cache offline.
+        let jaAbriu = false;
+        try { jaAbriu = localStorage.getItem('nte.jaAbriu') === '1'; } catch { /* sem storage */ }
+        if (jaAbriu) { location.replace(SISTEMA + '/'); return; }
         tela.classList.add('sem-rede');
         espera = setTimeout(tentar, 10000);
       } finally {
