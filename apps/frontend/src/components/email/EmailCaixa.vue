@@ -13,18 +13,25 @@
         >
           Todas as caixas
         </button>
+      </div>
+      <div class="flex items-center gap-1.5 mt-1.5">
         <button
-          class="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+          class="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-medium bg-[#ffd60a]/15 text-[#ffd60a] hover:bg-[#ffd60a]/25 transition-colors disabled:opacity-50"
           :disabled="sincronizando || !mail.accounts.length"
-          :title="sincronizando ? 'Sincronizando…' : 'Sincronizar todas as caixas'"
-          aria-label="Sincronizar todas as caixas"
+          title="Pede a sincronização de todas as caixas ativas"
           @click="sincronizarTodas"
         >
-          <ArrowPathIcon class="w-4 h-4" :class="sincronizando ? 'animate-spin' : ''" />
+          <ArrowPathIcon class="w-4 h-4 shrink-0" :class="sincronizando ? 'animate-spin' : ''" />
+          <span class="truncate">{{ sincronizando ? 'Sincronizando…' : 'Sincronizar' }}</span>
         </button>
-        <button class="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg-hover)]" :title="todasFechadas ? 'Expandir tudo' : 'Recolher tudo'" @click="alternarTudo">
-          <ChevronDoubleDownIcon v-if="todasFechadas" class="w-4 h-4" />
-          <ChevronDoubleUpIcon v-else class="w-4 h-4" />
+        <button
+          class="flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-medium bg-[#0a84ff]/15 text-[#0a84ff] hover:bg-[#0a84ff]/25 transition-colors"
+          :title="todasFechadas ? 'Expandir todas as caixas' : 'Recolher todas as caixas'"
+          @click="alternarTudo"
+        >
+          <ChevronDoubleDownIcon v-if="todasFechadas" class="w-4 h-4 shrink-0" />
+          <ChevronDoubleUpIcon v-else class="w-4 h-4 shrink-0" />
+          <span class="truncate">{{ todasFechadas ? 'Expandir' : 'Recolher' }}</span>
         </button>
       </div>
       <div v-for="a in mail.accounts" :key="a.id" class="mt-3">
