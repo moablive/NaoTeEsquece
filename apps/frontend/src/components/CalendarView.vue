@@ -65,7 +65,8 @@
                         {{ hit.label }}
                       </span>
                       <span class="flex items-center gap-1 text-[11px] text-[var(--muted)] min-w-0">
-                        <img v-if="hit.kind === 'money'" src="/logo/icon-192.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
+                        <CurrencyDollarIcon v-if="hit.kind === 'money'" class="w-3 h-3 shrink-0" aria-label="Money" />
+                        <QueueListIcon v-else-if="hit.kind === 'task'" class="w-3 h-3 shrink-0" aria-label="Todo" />
                         <ArrowPathIcon v-else-if="hit.recurring" class="w-3 h-3 shrink-0" />
                         <span class="truncate">{{ hit.sub }}</span>
                       </span>
@@ -99,7 +100,7 @@
           :class="isTasksVisible ? 'bg-[var(--accent)]/20 border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-hover)] border-white/5 text-[var(--muted)] hover:text-white'"
           title="Exibir Todo"
         >
-          <CheckCircleIcon class="w-4 h-4" /><span class="hidden sm:inline">Todo</span>
+          <QueueListIcon class="w-4 h-4" /><span class="hidden sm:inline">Todo</span>
         </button>
 
         <button
@@ -174,8 +175,9 @@
               :title="occ.task.description"
             >
               <span class="flex items-center gap-1 min-w-0">
-                <img v-if="occ.isMoneyApp" src="/logo/icon-192.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
+                <CurrencyDollarIcon v-if="occ.isMoneyApp" class="w-3 h-3 shrink-0" aria-label="Money" />
                 <span v-else-if="isSynced(occ)" class="shrink-0 text-[9px]" title="Sincronizado de um calendário externo">🔗</span>
+                <QueueListIcon v-else-if="!occ.isHoliday" class="w-3 h-3 shrink-0" aria-label="Todo" />
                 <span class="truncate font-medium">{{ timeLabel(occ.date) }}{{ occ.task.description }}</span>
               </span>
             </button>
@@ -258,8 +260,9 @@
                 :title="occ.task.description"
               >
                 <span class="flex items-center gap-1 min-w-0">
-                  <img v-if="occ.isMoneyApp" src="/logo/icon-192.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
+                  <CurrencyDollarIcon v-if="occ.isMoneyApp" class="w-3 h-3 shrink-0" aria-label="Money" />
                   <span v-else-if="isSynced(occ)" class="shrink-0 text-[9px]" title="Sincronizado de um calendário externo">🔗</span>
+                  <QueueListIcon v-else-if="!occ.isHoliday" class="w-3 h-3 shrink-0" aria-label="Todo" />
                   <span class="truncate">{{ occ.task.description }}</span>
                 </span>
               </button>
@@ -325,8 +328,9 @@
                 <span class="absolute left-0 top-0 bottom-0 w-[3px] rounded-l-md" :style="{ backgroundColor: priorityAccentColor(occ.task) }"></span>
                 <div class="pl-2 pr-1 py-1 flex flex-col h-full justify-start pointer-events-none">
                   <span class="font-semibold truncate text-[11px] leading-none mb-0.5 flex items-center gap-1">
-                    <img v-if="occ.isMoneyApp" src="/logo/icon-192.png" class="w-3 h-3 rounded-full shrink-0" alt="" />
+                    <CurrencyDollarIcon v-if="occ.isMoneyApp" class="w-3 h-3 shrink-0" aria-label="Money" />
                     <span v-else-if="isSynced(occ)" class="shrink-0 text-[10px]" title="Sincronizado de um calendário externo">🔗</span>
+                    <QueueListIcon v-else-if="!occ.isHoliday" class="w-3 h-3 shrink-0" aria-label="Todo" />
                     <span class="truncate">{{ occ.task.description }}</span>
                   </span>
                   <span class="text-[9.5px] opacity-75 font-medium">{{ resizingState?.occKey === occ.key ? resizingState.labelTime : timedRangeLabel(occ) }}</span>
@@ -393,7 +397,7 @@
   <div v-if="moneyList" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4" @click.self="moneyList = null">
     <div class="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-md border border-white/10 p-6">
       <div class="flex items-center gap-2 mb-1">
-        <img src="/logo/icon-192.png" class="w-5 h-5 rounded-full" alt="Dinheiro" />
+        <CurrencyDollarIcon class="w-5 h-5 text-[#30d158]" aria-label="Money" />
         <h3 class="text-lg font-semibold text-white flex-1">Lançamentos do Dinheiro</h3>
         <span class="text-[12px] font-bold text-[#30d158] bg-[#30d158]/10 border border-[#30d158]/40 rounded-full px-2.5 py-0.5">
           {{ moneyList.events.length }}
@@ -438,7 +442,7 @@
   <div v-if="moneyDetail" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[70] p-4" @click.self="moneyDetail = null">
     <div class="bg-[var(--bg-card)] rounded-2xl shadow-2xl w-full max-w-md border border-white/10 p-6">
       <div class="flex items-center gap-2.5 mb-5">
-        <img src="/logo/icon-192.png" class="w-8 h-8 rounded-full" alt="Dinheiro" />
+        <CurrencyDollarIcon class="w-8 h-8 text-[#30d158]" aria-label="Money" />
         <div>
           <h3 class="text-xl font-bold text-white leading-tight">Detalhes da Transação</h3>
           <p class="text-[11px] font-semibold text-[#30d158] uppercase tracking-wide">Dinheiro</p>
@@ -527,11 +531,11 @@ import {
   XMarkIcon,
   CalendarDaysIcon,
   ListBulletIcon,
+  QueueListIcon,
   FolderIcon,
   BriefcaseIcon,
   ShoppingCartIcon,
   StarIcon,
-  CheckCircleIcon,
   CurrencyDollarIcon
 } from '@heroicons/vue/24/outline';
 import { CalendarIcon } from '@heroicons/vue/24/solid';
@@ -1784,6 +1788,7 @@ function getPriorityTextColor(p: string) {
 // Mesmo mapa de ícones da sidebar de listas do todo.
 const iconMap: Record<string, any> = {
   ListBulletIcon,
+  QueueListIcon,
   FolderIcon,
   BriefcaseIcon,
   ShoppingCartIcon,
@@ -1792,7 +1797,6 @@ const iconMap: Record<string, any> = {
 
 function groupIconInfo(task: any): { img?: string; comp?: any } {
   // A ORIGEM é `layer`, nunca a cor: `categoryColor` é a cor da categoria do item.
-  if (task.layer === 'money') return { img: '/logo/icon-192.png' };
   const g = tasksStore.groups.find((gr: any) => gr.id === task.groupId);
   if (!g?.icon) return { comp: ListBulletIcon };
   if (g.icon.startsWith('http') || g.icon.startsWith('data:')) return { img: g.icon };
