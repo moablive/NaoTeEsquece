@@ -13,6 +13,15 @@
         >
           Todas as caixas
         </button>
+        <button
+          class="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+          :disabled="sincronizando || !mail.accounts.length"
+          :title="sincronizando ? 'Sincronizando…' : 'Sincronizar todas as caixas'"
+          aria-label="Sincronizar todas as caixas"
+          @click="sincronizarTodas"
+        >
+          <ArrowPathIcon class="w-4 h-4" :class="sincronizando ? 'animate-spin' : ''" />
+        </button>
         <button class="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg-hover)]" :title="todasFechadas ? 'Expandir tudo' : 'Recolher tudo'" @click="alternarTudo">
           <ChevronDoubleDownIcon v-if="todasFechadas" class="w-4 h-4" />
           <ChevronDoubleUpIcon v-else class="w-4 h-4" />
@@ -135,15 +144,6 @@
           @click="setCategory(c.value, c.label)"
         >
           {{ c.label }}
-        </button>
-        <button
-          class="px-2.5 py-1 rounded-full text-[12px] font-medium flex items-center gap-1.5 bg-[var(--bg-hover)] text-[var(--muted)] hover:text-[var(--text)] disabled:opacity-50"
-          :disabled="sincronizando || !mail.accounts.length"
-          title="Pede a sincronização de todas as caixas ativas"
-          @click="sincronizarTodas"
-        >
-          <ArrowPathIcon class="w-3.5 h-3.5" :class="sincronizando ? 'animate-spin' : ''" />
-          {{ sincronizando ? 'Sincronizando…' : 'Sincronizar todas' }}
         </button>
         <button
           class="px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors"
