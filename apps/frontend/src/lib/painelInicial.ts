@@ -34,3 +34,24 @@ export function gravarPainelInicial(id: PainelId): void {
     /* sem armazenamento: vale só até recarregar */
   }
 }
+
+// Aba em uso: sobrevive ao reload (sessionStorage), mas não ao fechar o app,
+// que volta a abrir no painel inicial escolhido.
+const CHAVE_SESSAO = 'nte.painel.sessao';
+
+export function lerPainelDaSessao(): PainelId | null {
+  try {
+    const v = sessionStorage.getItem(CHAVE_SESSAO);
+    return PAINEIS.some((p) => p.id === v) ? (v as PainelId) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function gravarPainelDaSessao(id: PainelId): void {
+  try {
+    sessionStorage.setItem(CHAVE_SESSAO, id);
+  } catch {
+    /* sem armazenamento: vale só até recarregar */
+  }
+}
