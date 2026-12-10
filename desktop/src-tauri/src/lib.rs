@@ -2,7 +2,7 @@
 //!
 //! É só uma janela: abre `naoteesquece.astralwavelabel.com` (o PWA de sempre, com login no LoginHUB) e não expõe
 //! comando nenhum do sistema à página — sem `invoke_handler`, sem capability. A janela não navega para fora do
-//! Não Te Esquece: o resto (pagamento, link externo) abre no navegador e janela solta é negada.
+//! Não Te Esquece e do cofre do LoginHUB: o resto (pagamento, link externo) abre no navegador e janela solta é negada.
 
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
@@ -12,11 +12,14 @@ use tauri::{webview::NewWindowResponse, AppHandle, WebviewUrl, WebviewWindowBuil
 use tauri_plugin_opener::OpenerExt;
 
 const HOST_SISTEMA: &str = "naoteesquece.astralwavelabel.com";
+/// O cofre do LoginHUB: "Entrar pelo cofre" sai do app, abre o cofre e volta assinado em /entrar. Se o cofre abrisse
+/// no navegador, a janela do app ficaria esperando a volta para sempre.
+const HOST_COFRE: &str = "loginhub.astralwavelabel.com";
 
 /// Página local (desktop/fallback) ou o próprio Não Te Esquece: o resto não abre dentro da janela.
 fn navegacao_permitida(url: &url::Url) -> bool {
     match url.scheme() {
-        "https" => url.host_str() == Some(HOST_SISTEMA),
+        "https" => matches!(url.host_str(), Some(h) if h == HOST_SISTEMA || h == HOST_COFRE),
         // Página local do app: tauri://localhost (macOS/Linux) e http://tauri.localhost (Windows).
         "tauri" => url.host_str() == Some("localhost"),
         "http" => url.host_str() == Some("tauri.localhost"),
@@ -127,7 +130,9 @@ mod testes {
         assert!(pode("http://tauri.localhost/index.html"));
         assert!(!pode("https://naoteesquece.astralwavelabel.com.golpe.com/"));
         assert!(!pode("http://naoteesquece.astralwavelabel.com/"));
-        assert!(!pode("https://loginhub.astralwavelabel.com/cofre"));
+        assert!(pode("https://loginhub.astralwavelabel.com/cofre/entrar?x=1"));
+        assert!(!pode("https://loginhub.astralwavelabel.com.golpe.com/"));
+        assert!(!pode("https://accounts.google.com/o/oauth2"));
         assert!(!pode("file:///etc/passwd"));
         assert!(!pode("javascript:alert(1)"));
     }

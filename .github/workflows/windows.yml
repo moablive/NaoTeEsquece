@@ -6,7 +6,7 @@ on:
     inputs:
       tag:
         description: "Tag do release que recebe o .exe"
-        default: "desktop-v0.1.0"
+        default: "desktop-v0.1.1"
 
 permissions:
   contents: write
@@ -34,5 +34,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           exe=$(ls desktop/src-tauri/target/release/bundle/nsis/*-setup.exe | head -1)
-          cp "$exe" naoteesquece-0.1.0-windows-x64-setup.exe
-          gh release upload "${{ inputs.tag }}" naoteesquece-0.1.0-windows-x64-setup.exe --clobber
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' desktop/src-tauri/Cargo.toml | head -1)
+          cp "$exe" "naoteesquece-$v-windows-x64-setup.exe"
+          gh release upload "${{ inputs.tag }}" "naoteesquece-$v-windows-x64-setup.exe" --clobber
