@@ -13,6 +13,8 @@ import {
   type Ciclo,
   type ModuloId,
 } from '../lib/planos';
+import { useInstalarPwa } from '../composables/useInstalarPwa';
+import { DOWNLOAD_MAC, DOWNLOAD_WINDOWS } from '../lib/appDesktop';
 import { documentoValido, ErroDeVenda, iniciarCheckout, salvarCliente } from '../lib/venda';
 
 const route = useRoute();
@@ -75,10 +77,12 @@ async function enviar() {
   }
 }
 
+const { modo: modoPwa, instalando: instalandoPwa, instalar: instalarPwa } = useInstalarPwa();
+
 const FAQ = [
   ['Posso trocar de plano depois?', 'Pode. Em Configurações → Meu plano você escolhe os novos módulos, paga no Mercado Pago e o plano anterior é cancelado sozinho.'],
   ['O bot do Telegram vale para todos os módulos?', 'Sim, é o mesmo bot. Cada módulo libera os comandos dele: tarefas, notas, e-mail e dinheiro.'],
-  ['Preciso instalar alguma coisa?', 'Não. Abra no navegador. Se quiser, instale como app no celular ou no computador, direto pelo aviso do site.'],
+  ['Preciso instalar alguma coisa?', 'Não. Abra no navegador. Se quiser, instale o app no Mac, no Windows ou no Android; o do iPhone vem em breve.'],
   ['E se eu cancelar?', 'Você mantém o acesso até o fim do período pago e pode exportar os seus dados.'],
   ['Meus dados ficam seguros?', 'O acesso é pelo LoginHUB, com 2FA opcional. Cada conta só enxerga os próprios dados.'],
 ] as const;
@@ -176,6 +180,35 @@ const FAQ = [
       <div v-if="enviado" id="cadastro" class="cadastro ok" role="status">
         <h3>Abrindo o pagamento…</h3>
         <p>{{ form.nome.split(' ')[0] }}, você será levado ao Mercado Pago para cadastrar o cartão do plano {{ nomesMarcados }}. O acesso é liberado assim que o cartão for autorizado, e o link para criar a senha chega em {{ form.email }}.</p>
+      </div>
+    </section>
+
+    <section id="instalar" class="wrap">
+      <p class="eyebrow">Instale o app</p>
+      <h2>No Mac, no Windows e no Android.</h2>
+      <p class="lead">Mesma conta, mesmos dados, com ícone próprio e janela sem a barra do navegador.</p>
+      <div class="plataformas">
+        <article class="plataforma">
+          <h3>Mac</h3>
+          <p>Instalador .dmg para Intel e Apple Silicon.</p>
+          <a :href="DOWNLOAD_MAC" class="btn">Baixar para Mac</a>
+        </article>
+        <article class="plataforma">
+          <h3>Windows</h3>
+          <p>Instalador .exe para Windows 10 e 11.</p>
+          <a :href="DOWNLOAD_WINDOWS" class="btn">Baixar para Windows</a>
+        </article>
+        <article class="plataforma">
+          <h3>Android</h3>
+          <p>Abra esta página no Chrome e toque em Instalar app.</p>
+          <button v-if="modoPwa === 'prompt'" type="button" class="btn" :disabled="instalandoPwa" @click="instalarPwa">Instalar no Android</button>
+          <span v-else class="em-breve">Pelo menu do Chrome</span>
+        </article>
+        <article class="plataforma">
+          <h3>iPhone e iPad</h3>
+          <p>O app para iOS está a caminho.</p>
+          <span class="em-breve">Em breve</span>
+        </article>
       </div>
     </section>
 
@@ -282,6 +315,14 @@ tr.completo td { background: var(--note); color: var(--note-ink); font-weight: 7
 details { border-bottom: 1px solid var(--line); padding: 16px 0; }
 summary { cursor: pointer; font: 700 18px 'Outfit', sans-serif; list-style: none; }
 details p { color: var(--muted); margin: 10px 0 0; max-width: 62ch; }
+.plataformas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 28px; }
+.plataforma { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.plataforma h3 { font-size: 22px; }
+.plataforma p { color: var(--muted); margin: 0; font-size: 14px; flex: 1; }
+.plataforma .btn { text-align: center; }
+.em-breve { display: inline-block; text-align: center; font: 600 13px 'Inter', sans-serif; color: var(--muted); border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 14px; }
+@media (max-width: 820px) { .plataformas { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .plataformas { grid-template-columns: 1fr; } }
 .rodape { padding-block: 36px 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
 @media (max-width: 820px) {
   .hero, .montador { grid-template-columns: 1fr; }

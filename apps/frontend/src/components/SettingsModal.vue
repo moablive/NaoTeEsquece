@@ -13,6 +13,8 @@
           </div>
         </div>
 
+        <InstalarApp />
+
         <div v-if="isLoading" class="text-[var(--muted)] text-sm py-8 text-center">Carregando…</div>
 
         <template v-else>
@@ -523,6 +525,7 @@ import MeuPlano from './MeuPlano.vue';
 import { PAINEIS, gravarPainelInicial, lerPainelInicial, type PainelId } from '@/lib/painelInicial';
 import { useModulosStore } from '@/stores/modulos';
 import SegurancaConta from './SegurancaConta.vue';
+import InstalarApp from '@/components/InstalarApp.vue';
 import { useFotoPerfil, emailDoToken, inicialDaConta } from '@/composables/useFotoPerfil';
 import type { NoteReminderSettingsDto } from '@/types/notes';
 import { hubCliente } from '@/stores/auth';
