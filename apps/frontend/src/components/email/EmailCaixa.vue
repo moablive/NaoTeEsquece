@@ -1,8 +1,23 @@
 <template>
-  <div class="flex-1 min-h-0 flex" :style="{ '--w-pastas': largPastas + 'px', '--w-lista': largLista + 'px' }">
-    <!-- Pastas de cada caixa (no celular, o seletor "Pasta" faz o mesmo papel) -->
+  <div class="flex-1 min-h-0 flex max-md:flex-col" :style="{ '--w-pastas': largPastas + 'px', '--w-lista': largLista + 'px' }">
+    <!-- Celular: botão com a pasta atual; abre a mesma árvore recolhível do computador -->
+    <button
+      v-if="mail.accounts.length"
+      class="md:hidden shrink-0 mb-2 flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-soft)] text-[13px] text-[var(--text)] text-left"
+      :class="mail.activeMessage ? 'max-md:hidden' : ''"
+      :aria-expanded="pastasMobile"
+      aria-label="Pastas"
+      @click="pastasMobile = !pastasMobile"
+    >
+      <InboxIcon class="w-4 h-4 shrink-0 text-[var(--muted)]" />
+      <span class="flex-1 min-w-0 truncate font-medium">{{ pastaAtualRotulo }}</span>
+      <ChevronRightIcon class="w-4 h-4 shrink-0 text-[var(--muted)] transition-transform" :class="pastasMobile ? 'rotate-90' : ''" />
+    </button>
+
+    <!-- Pastas de cada caixa (no celular fica recolhida até abrir o botão acima) -->
     <aside
-      class="hidden md:flex flex-col md:w-[var(--w-pastas)] shrink-0 min-h-0 overflow-y-auto custom-scrollbar rounded-xl bg-[var(--bg-card)] border border-[var(--border-soft)] p-2"
+      class="md:flex flex-col md:w-[var(--w-pastas)] shrink-0 min-h-0 overflow-y-auto custom-scrollbar rounded-xl bg-[var(--bg-card)] border border-[var(--border-soft)] p-2 max-md:w-full max-md:max-h-[50vh] max-md:mb-2"
+      :class="pastasMobile && !mail.activeMessage ? 'max-md:flex' : 'max-md:hidden'"
       aria-label="Pastas"
     >
       <div class="flex items-center gap-1">
@@ -120,26 +135,13 @@
 
     <!-- Lista (some no celular quando uma mensagem está aberta) -->
     <section
-      class="flex flex-col min-h-0 w-full md:w-[var(--w-lista)] md:shrink-0"
+      class="flex flex-col min-h-0 w-full max-md:flex-1 md:w-[var(--w-lista)] md:shrink-0"
       :class="mail.activeMessage ? 'max-md:hidden' : ''"
     >
       <div class="flex flex-wrap items-center gap-2 mb-3">
         <Teleport to="#busca-slot" defer>
           <BuscaPilula v-model="mail.filters.q" :icone="EnvelopeIcon" placeholder="Buscar e-mails" @update:model-value="onSearch" />
         </Teleport>
-        <select
-          v-if="mail.accounts.length"
-          :value="pastaAtual"
-          class="md:hidden bg-[var(--bg-hover)] rounded-md px-2 py-1.5 text-[13px] text-[var(--text)] outline-none border border-white/5"
-          aria-label="Pasta"
-          @change="pickFromSelect(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="">Todas as caixas</option>
-          <optgroup v-for="a in mail.accounts" :key="a.id" :label="a.label">
-            <option :value="`${a.id}|`">Todas as pastas</option>
-            <option v-for="f in foldersOf(a.id)" :key="f.folder" :value="`${a.id}|${f.folder}`">{{ '\u2003'.repeat(folderDepth(f)) }}{{ folderLabel(f) }}</option>
-          </optgroup>
-        </select>
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5 mb-3">
@@ -542,8 +544,6 @@ function alternarTudo() {
   gravarSet('mail.pastasAbertas', abertas);
 }
 
-const pastaAtual = computed(() => (mail.filters.accountId ? `${mail.filters.accountId}|${mail.filters.folder ?? ''}` : ''));
-
 async function pick(accountId: string | null, folder: string | null) {
   if (accountId && folder) {
     const alvo = mail.folders.find((x) => x.accountId === accountId && x.folder === folder);
@@ -555,16 +555,21 @@ async function pick(accountId: string | null, folder: string | null) {
       gravarSet('mail.pastasAbertas', s);
     }
   }
+  pastasMobile.value = false;
   try {
     await mail.selectFolder(accountId, folder);
   } catch (e) {
     openError.value = mailErrorText(e, 'Não consegui carregar os e-mails.');
   }
 }
-function pickFromSelect(v: string) {
-  const [acc, ...rest] = v.split('|');
-  pick(acc || null, rest.join('|') || null);
-}
+// Celular: a árvore de pastas abre sob o botão e fecha ao escolher uma pasta.
+const pastasMobile = ref(false);
+const pastaAtualRotulo = computed(() => {
+  const a = mail.accounts.find((x) => x.id === mail.filters.accountId);
+  if (!a) return 'Todas as caixas';
+  const f = mail.filters.folder ? mail.folders.find((x) => x.accountId === a.id && x.folder === mail.filters.folder) : null;
+  return f ? `${a.label} · ${folderLabel(f)}` : a.label;
+});
 
 // Avatar do remetente: inicial e cor estável a partir do nome.
 function inicialRemetente(nome: string): string {
