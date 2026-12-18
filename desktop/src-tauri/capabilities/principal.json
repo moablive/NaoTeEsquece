@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "principal",
+  "description": "A página do Não Te Esquece só pode pedir uma notificação nativa. Nenhuma outra permissão (fs, shell, opener, eventos) é concedida a conteúdo remoto.",
+  "local": false,
+  "windows": ["main"],
+  "remote": { "urls": ["https://naoteesquece.astralwavelabel.com/*"] },
+  "permissions": ["allow-notificar"]
+}

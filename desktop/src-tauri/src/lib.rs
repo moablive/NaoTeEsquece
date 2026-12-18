@@ -1,20 +1,134 @@
 //! App do Não Te Esquece para o Mac e o Windows (Tauri 2).
 //!
-//! É só uma janela: abre `naoteesquece.astralwavelabel.com` (o PWA de sempre, com login no LoginHUB) e não expõe
-//! comando nenhum do sistema à página — sem `invoke_handler`, sem capability. A janela não navega para fora do
-//! Não Te Esquece e do cofre do LoginHUB: o resto (pagamento, link externo) abre no navegador e janela solta é negada.
+//! Abre `naoteesquece.astralwavelabel.com` (o PWA de sempre, com login no LoginHUB) numa janela própria e a mantém
+//! viva em segundo plano: fechar a janela só a esconde, o ícone da bandeja a reabre e o motor de sincronização do
+//! PWA (JS, dentro do webview) segue puxando e-mails e mudanças, avisando por notificação nativa.
+//!
+//! Superfície exposta à página: UM comando, `notificar` (capabilities/principal.json, só para o endereço do app),
+//! com título/corpo limitados e no máximo `notif::POR_MINUTO` por minuto. Nada de fs, shell ou opener.
+//! A janela não navega para fora do Não Te Esquece e do cofre do LoginHUB: o resto (pagamento, link externo) abre
+//! no navegador e janela solta é negada.
+//!
+//! Limites conhecidos do segundo plano:
+//!  - macOS: sem janela visível o App Nap pode atrasar timers do webview. O push (SSE) acorda a rede, mas a
+//!    garantia forte (NSProcessInfo.beginActivity) não foi ligada: não dá para validar a API do objc2 sem um Mac
+//!    aqui. Se na prática atrasar, é o próximo passo.
+//!  - A notificação nativa não tem clique no desktop (o plugin só entrega clique no mobile): abrir o app é pela
+//!    bandeja ou pelo Dock.
+
+mod notif;
+
+use std::sync::Mutex;
+use std::time::Instant;
 
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
 #[cfg(target_os = "macos")]
 use tauri::Wry;
-use tauri::{webview::NewWindowResponse, AppHandle, WebviewUrl, WebviewWindowBuilder};
+use tauri::menu::{CheckMenuItem, MenuBuilder, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{webview::NewWindowResponse, AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 const HOST_SISTEMA: &str = "naoteesquece.astralwavelabel.com";
 /// O cofre do LoginHUB: "Entrar pelo cofre" sai do app, abre o cofre e volta assinado em /entrar. Se o cofre abrisse
 /// no navegador, a janela do app ficaria esperando a volta para sempre.
 const HOST_COFRE: &str = "loginhub.astralwavelabel.com";
+/// Argumento da entrada automática no login: sobe escondido na bandeja.
+const ARG_OCULTO: &str = "--oculto";
+
+/// Injetado em toda página; só age no endereço do app. Contrato com o PWA: `window.__NTE_DESKTOP__`
+/// (`versao`, `notificar(titulo, corpo)` -> Promise<boolean>, `ouvirSincronizar(cb)` -> função que desliga)
+/// e o evento `nte-sincronizar` na janela, disparado por "Sincronizar agora" da bandeja.
+fn script_ponte() -> String {
+    format!(
+        r#"(() => {{
+  if (location.origin !== 'https://{HOST_SISTEMA}' || window.__NTE_DESKTOP__) return;
+  const invocar = window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke;
+  const ouvintes = new Set();
+  window.addEventListener('nte-sincronizar', () => {{
+    ouvintes.forEach((f) => {{ try {{ f(); }} catch (e) {{ /* ouvinte com defeito não derruba os outros */ }} }});
+  }});
+  Object.defineProperty(window, '__NTE_DESKTOP__', {{
+    value: Object.freeze({{
+      versao: '{versao}',
+      notificar: (titulo, corpo) =>
+        invocar ? invocar('notificar', {{ titulo: String(titulo ?? ''), corpo: String(corpo ?? '') }}).then(() => true, () => false) : Promise.resolve(false),
+      ouvirSincronizar: (cb) => {{ ouvintes.add(cb); return () => ouvintes.delete(cb); }},
+    }}),
+  }});
+}})();"#,
+        versao = env!("CARGO_PKG_VERSION")
+    )
+}
+
+/// Única porta da página para o sistema: mostra uma notificação nativa (limpa e limitada).
+#[tauri::command]
+fn notificar(app: AppHandle, limite: State<'_, Mutex<notif::Limitador>>, titulo: String, corpo: String) -> Result<(), String> {
+    let Some((titulo, corpo)) = notif::preparar(&titulo, &corpo) else {
+        return Err("notificação sem título".into());
+    };
+    if !limite.lock().map_err(|_| "limite indisponível")?.permitir(Instant::now()) {
+        return Err("notificações demais por minuto".into());
+    }
+    app.notification().builder().title(titulo).body(corpo).show().map_err(|e| e.to_string())
+}
+
+fn mostrar_janela(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+/// Pede ao PWA que sincronize agora (ele escuta `nte-sincronizar`). O webview escondido continua vivo.
+fn sincronizar_agora(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval("window.dispatchEvent(new CustomEvent('nte-sincronizar'))");
+    }
+}
+
+fn criar_bandeja(app: &tauri::App) -> tauri::Result<()> {
+    let abrir = MenuItem::with_id(app, "abrir", "Abrir o Não Te Esquece", true, None::<&str>)?;
+    let sincronizar = MenuItem::with_id(app, "sincronizar", "Sincronizar agora", true, None::<&str>)?;
+    let ligado = app.autolaunch().is_enabled().unwrap_or(false);
+    let iniciar = CheckMenuItem::with_id(app, "autostart", "Iniciar com o sistema", true, ligado, None::<&str>)?;
+    let sair = MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?;
+    let menu = MenuBuilder::new(app).items(&[&abrir, &sincronizar, &iniciar, &sair]).build()?;
+
+    let mut bandeja = TrayIconBuilder::with_id("principal")
+        .tooltip("Não Te Esquece")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, evento| match evento.id().as_ref() {
+            "abrir" => mostrar_janela(app),
+            "sincronizar" => sincronizar_agora(app),
+            "autostart" => {
+                let gerencia = app.autolaunch();
+                let ok = if gerencia.is_enabled().unwrap_or(false) { gerencia.disable() } else { gerencia.enable() };
+                if let Err(e) = ok {
+                    eprintln!("autostart: {e}");
+                }
+                // A caixa reflete o estado real do sistema, não o clique.
+                let _ = iniciar.set_checked(gerencia.is_enabled().unwrap_or(false));
+            }
+            "sair" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|bandeja, evento| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = evento {
+                mostrar_janela(bandeja.app_handle());
+            }
+        });
+    if let Some(icone) = app.default_window_icon() {
+        bandeja = bandeja.icon(icone.clone());
+    }
+    bandeja.build(app)?;
+    Ok(())
+}
 
 /// Página local (desktop/fallback) ou o próprio Não Te Esquece: o resto não abre dentro da janela.
 fn navegacao_permitida(url: &url::Url) -> bool {
@@ -78,13 +192,15 @@ fn criar_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     Menu::with_items(app, &[&app_menu, &editar, &janela])
 }
 
-fn criar_janela_principal(app: &tauri::App) -> tauri::Result<()> {
+fn criar_janela_principal(app: &tauri::App, oculta: bool) -> tauri::Result<()> {
     let navegador = app.handle().clone();
     let navegador_nova = app.handle().clone();
     WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Não Te Esquece")
         .inner_size(1280.0, 840.0)
         .min_inner_size(420.0, 600.0)
+        .visible(!oculta)
+        .initialization_script(script_ponte())
         .on_navigation(move |url| {
             if navegacao_permitida(url) {
                 return true;
@@ -101,22 +217,50 @@ fn criar_janela_principal(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Aberto pelo login do sistema (`--oculto`): sobe só na bandeja.
+fn iniciou_oculto(args: &[String]) -> bool {
+    args.iter().any(|a| a == ARG_OCULTO)
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        // Primeiro plugin: uma segunda abertura só mostra a janela que já existe.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| mostrar_janela(app)))
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![ARG_OCULTO])))
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .manage(Mutex::new(notif::Limitador::default()))
+        .invoke_handler(tauri::generate_handler![notificar])
+        .on_window_event(|janela, evento| {
+            // Fechar (X, ⌘W) só esconde: o webview segue vivo para a sincronização. Sair é pela bandeja ou ⌘Q.
+            if let WindowEvent::CloseRequested { api, .. } = evento {
+                api.prevent_close();
+                let _ = janela.hide();
+            }
+        })
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_menu(criar_menu(app.handle())?)?;
-            criar_janela_principal(app)?;
+            let args: Vec<String> = std::env::args().collect();
+            criar_janela_principal(app, iniciou_oculto(&args))?;
+            criar_bandeja(app)?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("erro ao iniciar o app Não Te Esquece");
+
+    app.run(|_app, _evento| {
+        // Dock do Mac: clicar no ícone com a janela escondida a mostra de volta.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = _evento {
+            mostrar_janela(_app);
+        }
+    });
 }
 
 #[cfg(test)]
 mod testes {
-    use super::navegacao_permitida;
+    use super::{iniciou_oculto, navegacao_permitida, script_ponte};
 
     fn pode(u: &str) -> bool {
         navegacao_permitida(&url::Url::parse(u).unwrap())
@@ -135,5 +279,20 @@ mod testes {
         assert!(!pode("https://accounts.google.com/o/oauth2"));
         assert!(!pode("file:///etc/passwd"));
         assert!(!pode("javascript:alert(1)"));
+    }
+
+    #[test]
+    fn argumento_oculto_so_vale_exato() {
+        assert!(iniciou_oculto(&["app".into(), "--oculto".into()]));
+        assert!(!iniciou_oculto(&["app".into(), "--ocultar".into()]));
+    }
+
+    #[test]
+    fn ponte_so_age_no_endereco_do_app_e_expoe_o_contrato() {
+        let js = script_ponte();
+        assert!(js.contains("location.origin !== 'https://naoteesquece.astralwavelabel.com'"));
+        for parte in ["__NTE_DESKTOP__", "versao: '0.2.0'", "notificar", "ouvirSincronizar", "nte-sincronizar"] {
+            assert!(js.contains(parte), "faltou {parte}");
+        }
     }
 }
