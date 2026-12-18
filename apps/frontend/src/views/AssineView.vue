@@ -189,22 +189,26 @@ const FAQ = [
       <p class="lead">Mesma conta, mesmos dados, com ícone próprio e janela sem a barra do navegador.</p>
       <div class="plataformas">
         <article class="plataforma">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.2c-1-.9-2.4-1.3-3.6-1.1C5.9 6.5 4.2 9 4.2 12c0 3.3 2.2 7.6 4.3 7.6.9 0 1.5-.5 3.5-.5s2.6.5 3.5.5c1.6 0 3.2-2.4 4-4.3-2-.8-3-2.600-2.900-4.400.1-1.500.9-2.600 2-3.300-1-1.300-2.400-1.700-3.700-1.600-1.100.1-2 .6-2.900 1.100Z" fill="currentColor"/><path d="M12.700 5.500c-.1-1.700 1-3.200 2.700-3.500.2 1.700-.9 3.300-2.700 3.500Z" fill="currentColor"/></svg>
           <h3>Mac</h3>
           <p>Instalador .dmg para Intel e Apple Silicon.</p>
           <a :href="DOWNLOAD_MAC" class="btn">Baixar para Mac</a>
         </article>
         <article class="plataforma">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.500 10.500 4.400v7.100H3V5.500Zm8.600-1.300L21 2.800v8.700h-9.400V4.200ZM3 12.500h7.500v7.100L3 18.500v-6Zm8.600 0H21v8.700l-9.400-1.400v-7.300Z" fill="currentColor"/></svg>
           <h3>Windows</h3>
           <p>Instalador .exe para Windows 10 e 11.</p>
           <a :href="DOWNLOAD_WINDOWS" class="btn">Baixar para Windows</a>
         </article>
         <article class="plataforma">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v8a1.500 1.500 0 0 1-1.500 1.500H16V22a1.200 1.200 0 0 1-2.400 0v-2.500h-3.200V22A1.200 1.200 0 0 1 8 22v-2.500H6.500A1.500 1.500 0 0 1 5 18v-8Zm-2.700 0a1.200 1.200 0 0 1 2.400 0v5.500a1.200 1.200 0 0 1-2.400 0V10Zm17 0a1.200 1.200 0 0 1 2.400 0v5.500a1.200 1.200 0 0 1-2.400 0V10ZM5.200 8.800C5.500 6.200 7.500 4.300 10 4L8.700 2.200a.5.500 0 1 1 .8-.6L11 3.700a6 6 0 0 1 2 0l1.500-2.100a.5.500 0 1 1 .8.600L14 4c2.500.3 4.500 2.200 4.800 4.800H5.200Zm4.300-2.600a.7.7 0 1 0 0 1.400.7.7 0 0 0 0-1.400Zm5 0a.7.7 0 1 0 0 1.400.7.7 0 0 0 0-1.400Z" fill="currentColor"/></svg>
           <h3>Android</h3>
           <p>Abra esta página no Chrome e toque em Instalar app.</p>
           <button v-if="modoPwa === 'prompt'" type="button" class="btn" :disabled="instalandoPwa" @click="instalarPwa">Instalar no Android</button>
           <span v-else class="em-breve">Pelo menu do Chrome</span>
         </article>
         <article class="plataforma">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.500" y="2" width="11" height="20" rx="2.500" fill="none" stroke="currentColor" stroke-width="1.800"/><circle cx="12" cy="18.800" r="1" fill="currentColor"/></svg>
           <h3>iPhone e iPad</h3>
           <p>O app para iOS está a caminho.</p>
           <span class="em-breve">Em breve</span>
@@ -317,6 +321,7 @@ summary { cursor: pointer; font: 700 18px 'Outfit', sans-serif; list-style: none
 details p { color: var(--muted); margin: 10px 0 0; max-width: 62ch; }
 .plataformas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 28px; }
 .plataforma { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.plataforma .icone { width: 34px; height: 34px; color: var(--accent, #7aa2ff); }
 .plataforma h3 { font-size: 22px; }
 .plataforma p { color: var(--muted); margin: 0; font-size: 14px; flex: 1; }
 .plataforma .btn { text-align: center; }
