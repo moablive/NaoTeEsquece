@@ -15,6 +15,7 @@
 
         <InstalarApp />
         <CacheOfflinePainel />
+        <SincronizacaoPainel />
 
         <div v-if="isLoading" class="text-[var(--muted)] text-sm py-8 text-center">Carregando…</div>
 
@@ -528,6 +529,7 @@ import { useModulosStore } from '@/stores/modulos';
 import SegurancaConta from './SegurancaConta.vue';
 import InstalarApp from '@/components/InstalarApp.vue';
 import CacheOfflinePainel from '@/components/CacheOfflinePainel.vue';
+import SincronizacaoPainel from '@/components/SincronizacaoPainel.vue';
 import { useFotoPerfil, emailDoToken, inicialDaConta } from '@/composables/useFotoPerfil';
 import type { NoteReminderSettingsDto } from '@/types/notes';
 import { hubCliente } from '@/stores/auth';

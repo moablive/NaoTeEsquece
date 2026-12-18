@@ -33,6 +33,9 @@ export default defineConfig({
       },
     }),
   ],
+  // O SQLite WASM carrega o .wasm pelo próprio pacote: o pré-empacotamento do Vite quebraria o caminho.
+  optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       output: {

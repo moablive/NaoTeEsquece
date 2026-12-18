@@ -118,6 +118,10 @@ self.addEventListener('push', (event) => {
       // Avisa qualquer aba aberta para recarregar a lista na hora
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of windows) client.postMessage({ type: 'new-task', url: data.url });
+      // O motor de sincronização da aba puxa o que mudou. O service worker não guarda token (decisão de segurança),
+      // então com o PWA fechado nada sincroniza em segundo plano: a notificação chega e a sincronização acontece ao
+      // abrir. No iOS é sempre assim (sem Background Sync); no app desktop a janela escondida na bandeja segue viva.
+      for (const client of windows) client.postMessage({ tipo: 'sincronizar' });
     })()
   );
 });

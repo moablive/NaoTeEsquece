@@ -66,7 +66,7 @@ onMounted(carregar);
       </div>
       <div class="flex items-center justify-between gap-3 px-4 py-3">
         <p class="text-[12px] text-[var(--muted)]">
-          Ocupa {{ tamanho(total()) }}. E-mail e Money não ficam offline. Sair da conta apaga tudo.
+          Ocupa {{ tamanho(total()) }}. O e-mail offline é opcional (veja Sincronização); Money não fica offline. Sair da conta apaga tudo.
         </p>
         <button
           type="button"

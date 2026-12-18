@@ -1,4 +1,5 @@
 import { cacheavel, estadoOffline, lerResposta, salvarResposta } from '../lib/cacheOffline';
+import { ponte } from '../lib/sync/ponte';
 
 export class ApiError extends Error {
   constructor(public status: number, public body: unknown) {
@@ -45,21 +46,39 @@ async function attemptRefresh(): Promise<boolean> {
   return refreshInFlight;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, isRetry = false): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, isRetry = false, opIdDaEscrita: string | null = null): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   const token = apiOptions.getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
+  // Banco local (SQLite): listagens sincronizadas saem de lá; o motor atualiza em segundo plano.
+  if (method === 'GET' && !isRetry && ponte.atual) {
+    const local = await ponte.atual.servirLeitura(path, navigator.onLine).catch(() => undefined);
+    if (local !== undefined) {
+      ponte.atual.agendarAtualizacao();
+      return local as T;
+    }
+  }
+  // Escrita das rotas sincronizadas leva um id de operação: reenviar (fila offline, nova tentativa) não duplica.
+  const opId = opIdDaEscrita ?? (method === 'GET' ? null : (ponte.atual?.opIdPara(method, path) ?? null));
+  if (opId) headers['X-Op-Id'] = opId;
+
   let res: Response;
   try {
+    if (opId && !navigator.onLine) throw new TypeError('sem rede');
     res = await fetch(`${apiOptions.baseUrl}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (erro) {
+    if (opId && ponte.atual) {
+      // Sem rede: a escrita vai para a fila (aplicada na hora no banco local) e sai quando a conexão voltar.
+      const guardada = await ponte.atual.enfileirar(method, path, body, opId).catch(() => null);
+      if (guardada) return guardada.resultado as T;
+    }
     // fetch só rejeita sem resposta (rede fora). Leitura volta do cache offline;
     // escrita avisa em vez de parecer que salvou.
     if (method === 'GET' && cacheavel(path)) {
@@ -77,7 +96,7 @@ async function request<T>(method: string, path: string, body?: unknown, isRetry 
 
   if (res.status === 401 && !isRetry && (await attemptRefresh())) {
     // Token foi renovado — reexecuta a chamada original com o token novo.
-    return request<T>(method, path, body, true);
+    return request<T>(method, path, body, true, opId);
   }
 
   if (res.status === 401) {
@@ -85,10 +104,38 @@ async function request<T>(method: string, path: string, body?: unknown, isRetry 
     throw new ApiError(401, await safeJson(res));
   }
   if (!res.ok) throw new ApiError(res.status, await safeJson(res));
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204) {
+    if (method !== 'GET') void ponte.atual?.aposEscrita(method, path, body, undefined);
+    return undefined as T;
+  }
   const dados = (await res.json()) as T;
   if (method === 'GET') void salvarResposta(path, dados);
+  else void ponte.atual?.aposEscrita(method, path, body, dados);
   return dados;
+}
+
+export interface RespostaBruta {
+  status: number;
+  corpo: unknown;
+}
+
+/**
+ * Chamada sem tratamento de erro HTTP, para o motor de sincronização: devolve o status (inclusive 4xx/5xx) e só
+ * rejeita sem resposta (rede fora). Renova a sessão em 401 como o resto do client. Não passa pelo banco local.
+ */
+export async function chamarBruto(method: string, path: string, body: unknown, opId?: string, isRetry = false): Promise<RespostaBruta> {
+  const headers: Record<string, string> = {};
+  if (body !== null && body !== undefined) headers['Content-Type'] = 'application/json';
+  const token = apiOptions.getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (opId) headers['X-Op-Id'] = opId;
+  const res = await fetch(`${apiOptions.baseUrl}${path}`, {
+    method,
+    headers,
+    body: body === null || body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 401 && !isRetry && (await attemptRefresh())) return chamarBruto(method, path, body, opId, true);
+  return { status: res.status, corpo: res.status === 204 ? null : await safeJson(res) };
 }
 
 async function requestBlob(path: string, isRetry = false): Promise<Blob> {

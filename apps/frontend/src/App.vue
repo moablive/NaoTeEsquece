@@ -11,6 +11,7 @@
   <!-- Oferta de instalar o PWA — no topo, para não disputar o rodapé com o
        aviso de versão quando os dois caírem na mesma carga. -->
   <OfflineBanner />
+  <SyncBanner />
   <InstallBanner />
   <UpdateBanner />
 </template>
@@ -23,6 +24,7 @@ import { useTasksStore } from '@/stores/tasks';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import InstallBanner from '@/components/InstallBanner.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
+import SyncBanner from '@/components/SyncBanner.vue';
 import UpdateBanner from '@/components/UpdateBanner.vue';
 import VersionBadge from '@/components/VersionBadge.vue';
 

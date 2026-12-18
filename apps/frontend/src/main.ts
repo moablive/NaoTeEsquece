@@ -1,4 +1,4 @@
-import { createApp } from 'vue';
+import { createApp, watch } from 'vue';
 import { createPinia } from 'pinia';
 import App from './App.vue';
 import router from './router';
@@ -8,6 +8,7 @@ import { setupApi } from './api-client';
 import { useAuthStore } from './stores/auth';
 import { definirEscopoDoCache } from './lib/cacheOffline';
 import { emailDoToken } from './composables/useFotoPerfil';
+import { iniciarSync, pararSync } from './lib/sync';
 
 const pinia = createPinia();
 const app = createApp(App);
@@ -30,6 +31,16 @@ setupApi({
 
 // O cache offline é por conta: o escopo é o e-mail do JWT.
 definirEscopoDoCache(() => emailDoToken() || null);
+
+// Banco local + sincronização em segundo plano: sobem com a sessão e caem com ela.
+watch(
+  () => useAuthStore().token,
+  (token) => {
+    if (token) void iniciarSync();
+    else pararSync();
+  },
+  { immediate: true },
+);
 
 app.use(router).mount('#app');
 
