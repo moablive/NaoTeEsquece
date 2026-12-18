@@ -36,6 +36,14 @@ echo "▶ macOS universal (.dmg)"
 ssh "$MAC" "$PREPARA; cd $REMOTO \
   && rustup target add x86_64-apple-darwin aarch64-apple-darwin >/dev/null \
   && CI=true caffeinate -dimsu cargo tauri build --target universal-apple-darwin --bundles dmg"
+# Ícone do volume do .dmg (o que aparece ao montar o instalador): o do app, em vez do disco genérico.
+ssh "$MAC" "$PREPARA; cd $REMOTO/src-tauri/target/universal-apple-darwin/release/bundle/dmg \
+  && D=\$(ls *.dmg | head -1) && rm -rf /tmp/nte-vol && mkdir -p /tmp/nte-vol \
+  && hdiutil convert \"\$D\" -format UDRW -o /tmp/nte-vol/rw.dmg -quiet \
+  && MNT=\$(hdiutil attach /tmp/nte-vol/rw.dmg -nobrowse -readwrite | awk -F'\t' 'END{print \$NF}') \
+  && cp $REMOTO/src-tauri/icons/icon.icns \"\$MNT/.VolumeIcon.icns\" && SetFile -a C \"\$MNT\" \
+  && hdiutil detach \"\$MNT\" -quiet && rm -f \"\$D\" \
+  && hdiutil convert /tmp/nte-vol/rw.dmg -format UDZO -o \"\$D\" -quiet && rm -rf /tmp/nte-vol"
 mkdir -p "$DESTINO"
 ssh "$MAC" "cat $REMOTO/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg" > "$DESTINO/naoteesquece-$VERSAO-macos-universal.dmg"
 chmod 644 "$DESTINO/naoteesquece-$VERSAO-macos-universal.dmg"
