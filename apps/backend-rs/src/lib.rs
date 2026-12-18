@@ -15,6 +15,7 @@ pub mod notes_reminders;
 pub mod push;
 pub mod routes;
 pub mod state;
+pub mod sync;
 pub mod util;
 
 use axum::extract::{DefaultBodyLimit, State};

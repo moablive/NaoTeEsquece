@@ -4,6 +4,7 @@ use axum::Router;
 use crate::auth::{require_auth, require_bot_key};
 use crate::modulos;
 use crate::state::AppState;
+use crate::sync;
 
 mod bot;
 mod calendars;
@@ -53,6 +54,9 @@ pub fn api_router(state: &AppState) -> Router<AppState> {
         .merge(tarefas)
         .merge(notas)
         .merge(email)
+        .nest("/sync", sync::router())
+        // Depois da guarda de sessão (que roda primeiro): escrita com X-Op-Id não se repete.
+        .layer(from_fn_with_state(state.clone(), sync::idempotente))
         .layer(from_fn_with_state(state.clone(), require_auth));
 
     let bot = bot::router()

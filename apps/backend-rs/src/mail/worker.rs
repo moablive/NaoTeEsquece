@@ -3,10 +3,12 @@
 //! Ordem de segurança: o cursor só avança depois que o lote foi gravado; repetir um lote é inofensivo
 //! (chave única por conta/pasta/uidvalidity/uid).
 
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use chrono::{NaiveDateTime, Utc};
 use chrono_tz::Tz;
+use futures_util::StreamExt;
 use sqlx::FromRow;
 
 use super::imap::{self, ImapError, Target};
@@ -17,6 +19,16 @@ const FOLDER: &str = "INBOX";
 const TRIAGE_BATCH: i64 = 20;
 const MAX_TRIES: i32 = 3;
 const RETENTION_DAYS: i64 = 180;
+/// Contas sincronizando ao mesmo tempo: uma caixa lenta não atrasa as outras.
+const PARALLEL_ACCOUNTS: usize = 6;
+/// Cada espera de IMAP IDLE (abaixo do limite de ~30 min dos servidores).
+const IDLE_MAX: Duration = Duration::from_secs(9 * 60);
+/// Intervalo mínimo entre duas sincronizações disparadas pelo mesmo vigia.
+const IDLE_MIN_GAP: Duration = Duration::from_secs(15);
+const BACKOFF_MIN: Duration = Duration::from_secs(30);
+const BACKOFF_MAX: Duration = Duration::from_secs(15 * 60);
+/// Reservado em `mail_busy` para a triagem não rodar em duas tarefas ao mesmo tempo.
+const TRIAGE_LOCK: &str = "__triagem__";
 
 #[derive(Debug, FromRow)]
 struct AccountToSync {
@@ -84,7 +96,8 @@ pub async fn sync_account(state: &AppState, account_id: &str) {
     }
 }
 
-async fn run_sync(state: &AppState, account_id: &str) -> Result<usize, String> {
+/// Conta ligada + alvo IMAP (senha decifrada) para falar com o servidor dela.
+async fn load_target(state: &AppState, account_id: &str) -> Result<(AccountToSync, Target), String> {
     let key = state
         .config
         .mail_secret_key
@@ -107,6 +120,11 @@ async fn run_sync(state: &AppState, account_id: &str) -> Result<usize, String> {
         password,
         test_plain: state.config.mail_test_plain_imap,
     };
+    Ok((acc, target))
+}
+
+async fn run_sync(state: &AppState, account_id: &str) -> Result<usize, String> {
+    let (acc, target) = load_target(state, account_id).await?;
 
     let folders = ensure_folders(state, &acc, &target).await;
     let cursors: Vec<(String, i64, i64)> = sqlx::query_as(
@@ -300,6 +318,10 @@ async fn store_batch(
         inserted += usize::try_from(res.rows_affected()).unwrap_or(0);
     }
 
+    if let Some(w) = &batch.window {
+        reconcile_window(state, acc, folder, batch.uidvalidity, w).await?;
+    }
+
     // Primeira sincronização pegou só as mais recentes: o cursor vai ao topo. Nas seguintes, até onde processou.
     let new_last = if batch.reset {
         batch.highest_uid
@@ -318,6 +340,67 @@ async fn store_batch(
     .await
     .map_err(|e| e.to_string())?;
     Ok(inserted)
+}
+
+/// Reflete no banco o que mudou no servidor fora do app: mensagem lida em outro lugar vira lida aqui (o contrário
+/// não: "lida" é decisão do app e nunca volta ao servidor) e mensagem apagada ou movida lá some daqui.
+async fn reconcile_window(
+    state: &AppState,
+    acc: &AccountToSync,
+    folder: &str,
+    uidvalidity: u32,
+    w: &imap::Window,
+) -> Result<(), String> {
+    let uv = i64::from(uidvalidity);
+    let seen: Vec<i64> = w.seen.iter().map(|u| i64::from(*u)).collect();
+    sqlx::query(
+        "UPDATE mail_messages SET is_read = true
+          WHERE account_id = $1 AND folder = $2 AND uidvalidity = $3 AND uid = ANY($4) AND NOT is_read",
+    )
+    .bind(&acc.id)
+    .bind(folder)
+    .bind(uv)
+    .bind(&seen)
+    .execute(&state.db)
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let present: Vec<i64> = w.present.iter().map(|u| i64::from(*u)).collect();
+    let min_uid = i64::from(w.min_uid);
+    let (total, gone): (i64, i64) = sqlx::query_as(
+        "SELECT count(*), count(*) FILTER (WHERE NOT (uid = ANY($4)))
+           FROM mail_messages WHERE account_id = $1 AND folder = $2 AND uidvalidity = $3 AND uid >= $5",
+    )
+    .bind(&acc.id)
+    .bind(folder)
+    .bind(uv)
+    .bind(&present)
+    .bind(min_uid)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|e| e.to_string())?;
+    // Trava de segurança: resposta estranha do servidor não pode esvaziar a caixa daqui.
+    if gone == 0 || (total >= 20 && gone * 2 > total) {
+        if gone > 0 {
+            tracing::warn!(account = %acc.id, pasta = %folder, total, gone, "exclusões demais de uma vez; ignorei a conferência");
+        }
+        return Ok(());
+    }
+    // Sugestão ainda pendente segura a mensagem (mesma regra da retenção).
+    sqlx::query(
+        "DELETE FROM mail_messages m
+          WHERE m.account_id = $1 AND m.folder = $2 AND m.uidvalidity = $3 AND m.uid >= $5 AND NOT (m.uid = ANY($4))
+            AND NOT EXISTS (SELECT 1 FROM mail_suggestions s WHERE s.message_id = m.id AND s.status = 'pending')",
+    )
+    .bind(&acc.id)
+    .bind(folder)
+    .bind(uv)
+    .bind(&present)
+    .bind(min_uid)
+    .execute(&state.db)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 async fn load_rules(state: &AppState, user_id: &str) -> Result<Vec<triage::RuleRow>, sqlx::Error> {
@@ -349,6 +432,10 @@ struct PendingMail {
 
 /// Classifica as mensagens pendentes (uma de cada vez: o Ollama local é o gargalo). Devolve quantas processou.
 pub async fn triage_pending(state: &AppState) -> usize {
+    // Vigias e ciclo periódico chamam isto; só um de cada vez conversa com o modelo.
+    let Some(_guard) = BusyGuard::acquire(state, TRIAGE_LOCK) else {
+        return 0;
+    };
     let rows: Vec<PendingMail> = match sqlx::query_as(
         "SELECT id, user_id, from_email, from_name, subject, body_text, triage_tries
            FROM mail_messages WHERE triage_state = 'pending' AND triage_tries < $1
@@ -487,9 +574,11 @@ async fn tick(state: &AppState) {
     .fetch_all(&state.db)
     .await
     .unwrap_or_default();
-    for id in ids {
-        sync_account(state, &id).await;
-    }
+    futures_util::stream::iter(ids)
+        .for_each_concurrent(PARALLEL_ACCOUNTS, |id| async move {
+            sync_account(state, &id).await;
+        })
+        .await;
     while triage_pending(state).await > 0 {}
     let cutoff: NaiveDateTime = (Utc::now() - chrono::Duration::days(RETENTION_DAYS)).naive_utc();
     let _ = sqlx::query(
@@ -499,14 +588,82 @@ async fn tick(state: &AppState) {
     .bind(cutoff)
     .execute(&state.db)
     .await;
+    crate::sync::podar(&state.db).await;
 }
 
-/// Liga o ciclo periódico. Sem `MAIL_SECRET_KEY` o módulo inteiro fica desligado.
+fn backoff(falhas: u32) -> Duration {
+    BACKOFF_MIN
+        .saturating_mul(2u32.saturating_pow(falhas.saturating_sub(1).min(10)))
+        .min(BACKOFF_MAX)
+}
+
+/// Vigia da Caixa de entrada de uma conta: espera o aviso do servidor (IMAP IDLE) e sincroniza na hora. Erro de
+/// rede ou servidor sem IDLE: espera com recuo crescente; o ciclo periódico continua cobrindo a conta.
+async fn vigiar(state: AppState, account_id: String) {
+    let mut falhas = 0u32;
+    loop {
+        let esperar = match load_target(&state, &account_id).await {
+            Err(e) => {
+                falhas += 1;
+                tracing::debug!(account = %account_id, erro = %e, "vigia sem conta utilizável");
+                backoff(falhas)
+            }
+            Ok((_, target)) => match imap::idle_wait(&target, FOLDER, IDLE_MAX).await {
+                Ok(novidade) => {
+                    falhas = 0;
+                    if novidade {
+                        sync_account(&state, &account_id).await;
+                        while triage_pending(&state).await > 0 {}
+                    }
+                    IDLE_MIN_GAP
+                }
+                Err(e) => {
+                    falhas += 1;
+                    tracing::debug!(account = %account_id, erro = %e, falhas, "IDLE falhou");
+                    backoff(falhas)
+                }
+            },
+        };
+        tokio::time::sleep(esperar).await;
+    }
+}
+
+/// Mantém um vigia por conta ligada: conta nova ganha, conta removida ou desligada perde.
+fn start_watchers(state: AppState) {
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        let mut ativos: HashMap<String, tokio::task::JoinHandle<()>> = HashMap::new();
+        loop {
+            let ids: HashSet<String> = sqlx::query_scalar::<_, String>("SELECT id FROM mail_accounts WHERE enabled")
+                .fetch_all(&state.db)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .collect();
+            ativos.retain(|id, h| {
+                let manter = ids.contains(id) && !h.is_finished();
+                if !manter {
+                    h.abort();
+                }
+                manter
+            });
+            for id in ids {
+                ativos
+                    .entry(id.clone())
+                    .or_insert_with(|| tokio::spawn(vigiar(state.clone(), id)));
+            }
+            tokio::time::sleep(Duration::from_secs(60)).await;
+        }
+    });
+}
+
+/// Liga o ciclo periódico e os vigias IDLE. Sem `MAIL_SECRET_KEY` o módulo inteiro fica desligado.
 pub fn start(state: AppState) {
     if state.config.mail_secret_key.is_none() {
         tracing::info!("módulo de e-mail desligado (MAIL_SECRET_KEY ausente)");
         return;
     }
+    start_watchers(state.clone());
     let every = Duration::from_secs(state.config.mail_sync_minutes * 60);
     tokio::spawn(async move {
         // Dá tempo do servidor subir antes da primeira rodada.
@@ -516,4 +673,85 @@ pub fn start(state: AppState) {
             tokio::time::sleep(every).await;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    //! Precisam de Postgres: `DATABASE_URL=postgres://… cargo test worker -- --ignored`.
+    use sqlx::PgPool;
+
+    use super::*;
+    use crate::sync::tests::estado;
+
+    #[test]
+    fn recuo_dobra_e_para_no_teto() {
+        assert_eq!(backoff(1), BACKOFF_MIN);
+        assert_eq!(backoff(2), BACKOFF_MIN * 2);
+        assert_eq!(backoff(40), BACKOFF_MAX);
+    }
+
+    async fn conta_com_mensagens(db: &PgPool, n: i64) -> AccountToSync {
+        sqlx::query("INSERT INTO mail_accounts (id, user_id, label, email, imap_host, imap_user, secret_enc) VALUES ('a1','7','L','e@x.com','h','u','s')")
+            .execute(db)
+            .await
+            .unwrap();
+        for uid in 1..=n {
+            sqlx::query(
+                "INSERT INTO mail_messages (id, account_id, user_id, folder, uidvalidity, uid, received_at)
+                 VALUES ($1, 'a1', '7', 'INBOX', 5, $2, now())",
+            )
+            .bind(format!("m{uid}"))
+            .bind(uid)
+            .execute(db)
+            .await
+            .unwrap();
+        }
+        AccountToSync {
+            id: "a1".into(),
+            user_id: "7".into(),
+            imap_host: "h".into(),
+            imap_port: 993,
+            imap_user: "u".into(),
+            secret_enc: String::new(),
+            sync_days: 30,
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "precisa de DATABASE_URL"]
+    async fn leitura_e_exclusao_feitas_fora_chegam_ao_banco(db: PgPool) {
+        let acc = conta_com_mensagens(&db, 5).await;
+        let st = estado(db.clone());
+        // No servidor: 1 e 2 lidas, 4 apagada.
+        let w = imap::Window { min_uid: 1, present: vec![1, 2, 3, 5], seen: vec![1, 2] };
+        reconcile_window(&st, &acc, "INBOX", 5, &w).await.unwrap();
+        let lidas: Vec<String> = sqlx::query_scalar("SELECT id FROM mail_messages WHERE is_read ORDER BY id").fetch_all(&db).await.unwrap();
+        assert_eq!(lidas, ["m1", "m2"]);
+        let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM mail_messages ORDER BY id").fetch_all(&db).await.unwrap();
+        assert_eq!(ids, ["m1", "m2", "m3", "m5"]);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "precisa de DATABASE_URL"]
+    async fn resposta_estranha_nao_esvazia_a_caixa(db: PgPool) {
+        let acc = conta_com_mensagens(&db, 30).await;
+        let st = estado(db.clone());
+        // Servidor "diz" que só existe 1 de 30: mais da metade some de uma vez, então nada é apagado.
+        let w = imap::Window { min_uid: 1, present: vec![1], seen: vec![] };
+        reconcile_window(&st, &acc, "INBOX", 5, &w).await.unwrap();
+        let total: i64 = sqlx::query_scalar("SELECT count(*) FROM mail_messages").fetch_one(&db).await.unwrap();
+        assert_eq!(total, 30);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    #[ignore = "precisa de DATABASE_URL"]
+    async fn sugestao_pendente_segura_a_mensagem(db: PgPool) {
+        let acc = conta_com_mensagens(&db, 3).await;
+        sqlx::query("INSERT INTO mail_suggestions (id, user_id, message_id, title) VALUES ('s1','7','m2','t')").execute(&db).await.unwrap();
+        let st = estado(db.clone());
+        let w = imap::Window { min_uid: 1, present: vec![1], seen: vec![] };
+        reconcile_window(&st, &acc, "INBOX", 5, &w).await.unwrap();
+        let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM mail_messages ORDER BY id").fetch_all(&db).await.unwrap();
+        assert_eq!(ids, ["m1", "m2"]);
+    }
 }

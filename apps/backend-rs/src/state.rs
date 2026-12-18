@@ -2,6 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use tokio::sync::broadcast;
+
 use sqlx::PgPool;
 
 use crate::config::Config;
@@ -21,6 +23,8 @@ pub struct AppState {
     pub floors: Arc<Mutex<HashMap<String, CachedFloor>>>,
     /// Contas de e-mail com sincronização em andamento (evita duas ao mesmo tempo).
     pub mail_busy: Arc<Mutex<HashSet<String>>>,
+    /// Dono de cada mudança sincronizável (vem do NOTIFY do Postgres); os `/sync/stream` abertos filtram por usuário.
+    pub sync_tx: broadcast::Sender<String>,
 }
 
 impl AppState {
@@ -36,6 +40,7 @@ impl AppState {
             http,
             floors: Arc::new(Mutex::new(HashMap::new())),
             mail_busy: Arc::new(Mutex::new(HashSet::new())),
+            sync_tx: broadcast::channel(256).0,
         }
     }
 }

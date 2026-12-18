@@ -66,7 +66,21 @@ pub struct Batch {
     pub mails: Vec<RawMail>,
     /// Maior UID existente na pasta agora: o cursor pode ir até aqui se nada ficou para trás.
     pub highest_uid: u32,
+    /// Estado atual da janela de sincronização no servidor (só quando não é a primeira carga): serve para
+    /// refletir leituras e exclusões feitas fora do app.
+    pub window: Option<Window>,
 }
+
+/// UIDs que existem no servidor desde `min_uid`, e quais deles estão marcados como lidos.
+#[derive(Debug)]
+pub struct Window {
+    pub min_uid: u32,
+    pub present: Vec<u32>,
+    pub seen: Vec<u32>,
+}
+
+/// Acima disto a conferência da janela fica para depois (caixa enorme: o custo de listar não compensa).
+const WINDOW_MAX: usize = 5000;
 
 fn net<E: std::fmt::Display>(e: E) -> ImapError {
     ImapError::Network(e.to_string())
@@ -531,14 +545,96 @@ where
                 });
             }
         }
+        let window = if reset {
+            None
+        } else {
+            read_window(s, since_days).await?
+        };
         Ok(Batch {
             uidvalidity,
             reset,
             mails,
             highest_uid,
+            window,
         })
     }
     .await
+}
+
+/// Lista os UIDs da janela (`since_days`) com as flags de cada um. `None` se a janela é grande demais ou vazia.
+async fn read_window<S>(s: &mut Sess<S>, since_days: i64) -> Result<Option<Window>, ImapError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + std::fmt::Debug,
+{
+    let since = (Utc::now() - chrono::Duration::days(since_days.max(1))).format("%d-%b-%Y");
+    let found = timeout(OP_TIMEOUT, s.uid_search(format!("SINCE {since}")))
+        .await
+        .map_err(|_| net("SEARCH demorou"))?
+        .map_err(imap_err)?;
+    let Some(min_uid) = found.iter().copied().min() else {
+        return Ok(None);
+    };
+    if found.len() > WINDOW_MAX {
+        return Ok(None);
+    }
+    let stream = timeout(OP_TIMEOUT, s.uid_fetch(format!("{min_uid}:*"), "(UID FLAGS)"))
+        .await
+        .map_err(|_| net("FETCH demorou"))?
+        .map_err(imap_err)?;
+    let fetched: Vec<_> = timeout(OP_TIMEOUT, stream.try_collect())
+        .await
+        .map_err(|_| net("FETCH demorou"))?
+        .map_err(imap_err)?;
+    let mut present = Vec::with_capacity(fetched.len());
+    let mut seen = Vec::new();
+    for f in &fetched {
+        let Some(uid) = f.uid else { continue };
+        if uid < min_uid {
+            continue;
+        }
+        present.push(uid);
+        if f.flags().any(|fl| matches!(fl, async_imap::types::Flag::Seen)) {
+            seen.push(uid);
+        }
+    }
+    Ok(Some(Window { min_uid, present, seen }))
+}
+
+/// Fica de olho na pasta com IMAP IDLE. Volta com `true` quando o servidor avisa de novidade e com `false` se
+/// passou `max` sem nada. Servidor sem IDLE devolve erro (quem chama espera e o ciclo periódico cobre).
+/// Abre uma conexão por espera: simples e sem estado preso numa sessão velha.
+pub async fn idle_wait(t: &Target, folder: &str, max: Duration) -> Result<bool, ImapError> {
+    let tcp = tcp_connect(t).await?;
+    if t.test_plain {
+        idle_inner(open(tcp, t).await?, folder, max).await
+    } else {
+        idle_inner(open(tls_connect(tcp, t).await?, t).await?, folder, max).await
+    }
+}
+
+async fn idle_inner<S>(mut s: Sess<S>, folder: &str, max: Duration) -> Result<bool, ImapError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + std::fmt::Debug,
+{
+    use async_imap::extensions::idle::IdleResponse;
+    timeout(OP_TIMEOUT, s.examine(folder))
+        .await
+        .map_err(|_| net("EXAMINE demorou"))?
+        .map_err(imap_err)?;
+    let mut idle = s.idle();
+    timeout(OP_TIMEOUT, idle.init())
+        .await
+        .map_err(|_| net("IDLE demorou"))?
+        .map_err(imap_err)?;
+    let novidade = {
+        // `_parar` precisa viver até o fim da espera: largá-lo interrompe o IDLE na hora.
+        let (espera, _parar) = idle.wait_with_timeout(max);
+        matches!(espera.await.map_err(imap_err)?, IdleResponse::NewData(_))
+    };
+    if let Ok(mut s) = idle.done().await {
+        let _ = s.logout().await;
+    }
+    Ok(novidade)
 }
 
 #[cfg(test)]

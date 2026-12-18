@@ -33,6 +33,7 @@ pub fn router() -> Router<AppState> {
         .route("/messages/{id}", get(get_message).delete(delete_message))
         .route("/messages/{id}/move", post(move_message))
         .route("/messages/{id}/triage", post(retriage))
+        .route("/messages/{id}/read", post(set_read))
         .route("/suggestions", get(list_suggestions))
         .route("/suggestions/{id}/approve", post(approve))
         .route("/suggestions/{id}/dismiss", post(dismiss))
@@ -588,6 +589,31 @@ async fn move_message(
         Some(_) => {}
     }
     aplicar_movimento(&st, &id, &r, Some(&b.folder)).await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Debug, Deserialize)]
+struct ReadBody {
+    read: bool,
+}
+
+/// Marca a mensagem como lida ou não lida (só no app; a caixa IMAP não é alterada). Existe para a fila offline
+/// do aparelho, que marca pela lista sem abrir a mensagem.
+async fn set_read(
+    State(st): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+    ValidJson(b): ValidJson<ReadBody>,
+) -> ApiResult<Json<Value>> {
+    let res = sqlx::query("UPDATE mail_messages SET is_read = $3 WHERE id = $1 AND user_id = $2")
+        .bind(&id)
+        .bind(user.owner_id())
+        .bind(b.read)
+        .execute(&st.db)
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(ApiError::not_found());
+    }
     Ok(Json(json!({ "ok": true })))
 }
 

@@ -131,7 +131,7 @@ impl Config {
             app_version: opt("APP_VERSION").unwrap_or_else(|| "0.0.0".into()),
             app_build_date: opt("APP_BUILD_DATE"),
             mail_secret_key,
-            mail_sync_minutes: num("MAIL_SYNC_MINUTES", 5u64)?.max(1),
+            mail_sync_minutes: num("MAIL_SYNC_MINUTES", 3u64)?.max(1),
             mail_max_per_sync: num("MAIL_MAX_PER_SYNC", 200usize)?.clamp(1, 1000),
             ollama_url: opt("OLLAMA_URL").unwrap_or_else(|| "http://server_ollama:11434".into()),
             mail_llm_model: opt("MAIL_LLM_MODEL").unwrap_or_else(|| "qwen3:8b".into()),
