@@ -511,9 +511,6 @@
         >
           <ArrowRightOnRectangleIcon class="w-5 h-5" /> Sair
         </button>
-        <div class="border-t border-[var(--border)] pt-2 px-2 pb-1">
-          <VersionBadge embutido />
-        </div>
       </div>
     </template>
     <BarraPerfil class="max-md:hidden" :notas="viewMode === 'notes'" @settings="isSettingsOpen = true" @logout="logout" />
@@ -785,7 +782,6 @@ import TaskDetailsPanel from '@/components/TaskDetailsPanel.vue';
 
 import SettingsModal from '@/components/SettingsModal.vue';
 import BarraPerfil from '@/components/BarraPerfil.vue';
-import VersionBadge from '@/components/VersionBadge.vue';
 import { pedirMenuNotas } from '@/composables/useMenuNotas';
 import { EllipsisHorizontalIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon, MagnifyingGlassIcon, SparklesIcon } from '@heroicons/vue/24/outline';
 import { useRouter } from 'vue-router';

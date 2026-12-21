@@ -13,6 +13,14 @@
           </div>
         </div>
 
+        <div class="flex items-center justify-between gap-3 bg-[var(--bg)] rounded-xl px-4 py-3 mb-4">
+          <div>
+            <p class="text-[14px] text-[var(--text)] font-medium">Versão do app</p>
+            <p class="text-[12px] text-[var(--muted)]">O botão vira "Atualizar" quando há versão nova no ar</p>
+          </div>
+          <VersionBadge embutido />
+        </div>
+
         <InstalarApp />
         <CacheOfflinePainel />
         <SincronizacaoPainel />
@@ -527,6 +535,7 @@ import MeuPlano from './MeuPlano.vue';
 import { PAINEIS, gravarPainelInicial, lerPainelInicial, type PainelId } from '@/lib/painelInicial';
 import { useModulosStore } from '@/stores/modulos';
 import SegurancaConta from './SegurancaConta.vue';
+import VersionBadge from '@/components/VersionBadge.vue';
 import InstalarApp from '@/components/InstalarApp.vue';
 import CacheOfflinePainel from '@/components/CacheOfflinePainel.vue';
 import SincronizacaoPainel from '@/components/SincronizacaoPainel.vue';

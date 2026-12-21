@@ -339,7 +339,7 @@ async function handleBulkDelete() {
 <template>
     <div class="mx-auto max-w-7xl px-4 py-8 space-y-6">
       <header class="flex items-center justify-between gap-4 flex-wrap mb-8">
-        <h1 class="text-2xl font-bold tracking-tight text-m-fg">Livro Caixa <span class="text-sm text-m-accent">(v5)</span></h1>
+        <h1 class="text-2xl font-bold tracking-tight text-m-fg">Livro Caixa</h1>
         <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
           <div class="order-3 sm:order-1 flex sm:inline-flex w-full sm:w-auto rounded-xl border border-m-surface-border bg-m-surface-raised p-1 shadow-lg">
             <button
