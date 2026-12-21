@@ -40,6 +40,12 @@ pub struct Config {
     pub mail_llm_model: String,
     /// Só para teste local: aceita IMAP sem TLS e em endereço privado.
     pub mail_test_plain_imap: bool,
+    /// LoginHUB id do único usuário que fala com o Hermes. Ausente = a rota `/api/hermes` nem é registrada.
+    pub hermes_dono_id: Option<i64>,
+    /// Base OpenAI-compatível do gateway do perfil `naoteesquece` (pelo proxy da rede `hermes_naoteesquece`).
+    pub hermes_base_url: String,
+    pub hermes_api_key: Option<String>,
+    pub hermes_model: String,
 }
 
 fn opt(name: &str) -> Option<String> {
@@ -114,7 +120,7 @@ impl Config {
             loginhub_api_url: opt("LOGINHUB_API_URL")
                 .unwrap_or_else(|| "http://server_loginhub_backend:3000/api".into()),
             bot_service_key,
-            allow_legacy_bot_delegation: bool_env("ALLOW_LEGACY_BOT_DELEGATION", true),
+            allow_legacy_bot_delegation: bool_env("ALLOW_LEGACY_BOT_DELEGATION", false),
             trust_edge_service_key: bool_env("TRUST_EDGE_SERVICE_KEY", false),
             telegram_bot_username: opt("TELEGRAM_BOT_USERNAME"),
             telegram_start_prefix,
@@ -136,7 +142,22 @@ impl Config {
             ollama_url: opt("OLLAMA_URL").unwrap_or_else(|| "http://server_ollama:11434".into()),
             mail_llm_model: opt("MAIL_LLM_MODEL").unwrap_or_else(|| "qwen3:8b".into()),
             mail_test_plain_imap: bool_env("MAIL_TEST_PLAIN_IMAP", false),
+            hermes_dono_id: match opt("HERMES_DONO_ID") {
+                None => None,
+                Some(v) => Some(v.parse::<i64>().map_err(|_| "HERMES_DONO_ID inválido".to_string())?),
+            },
+            hermes_base_url: opt("HERMES_BASE_URL")
+                .unwrap_or_else(|| "http://hermes_proxy:8000/v1".into())
+                .trim_end_matches('/')
+                .to_string(),
+            hermes_api_key: opt("HERMES_API_KEY"),
+            hermes_model: opt("HERMES_MODEL").unwrap_or_else(|| "naoteesquece".into()),
         })
+    }
+
+    /// A rota do Hermes só existe com dono e chave definidos.
+    pub fn hermes_ligado(&self) -> bool {
+        self.hermes_dono_id.is_some() && self.hermes_api_key.is_some()
     }
 
     pub fn push_configured(&self) -> bool {

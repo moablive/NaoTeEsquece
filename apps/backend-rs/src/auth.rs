@@ -245,6 +245,118 @@ pub async fn require_auth(State(state): State<AppState>, mut req: Request, next:
     Ok(next.run(req).await)
 }
 
+const DONO_2FA_TTL: Duration = Duration::from_secs(60);
+const HERMES_LIMITE_POR_MIN: usize = 20;
+
+/// Piso de sessão SEM cache e falhando FECHADO: `None` = o hub não respondeu (quem chama nega).
+async fn piso_estrito(state: &AppState, token: &str) -> Option<Option<i64>> {
+    let base = state.config.loginhub_api_url.trim_end_matches('/');
+    let res = state
+        .http
+        .get(format!("{base}/auth/session-floor"))
+        .bearer_auth(token)
+        .timeout(Duration::from_secs(3))
+        .send()
+        .await
+        .ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    let body: Value = res.json().await.ok()?;
+    Some(
+        body.get("piso")
+            .and_then(Value::as_str)
+            .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+            .map(|d| d.timestamp()),
+    )
+}
+
+/// O 2FA da conta está ativo? Confirmação positiva vale 60 s; hub fora do ar ou resposta estranha = não.
+async fn segundo_fator_ativo(state: &AppState, token: &str) -> bool {
+    {
+        let ate = state.hermes_2fa_ate.lock().unwrap_or_else(|p| p.into_inner());
+        if ate.is_some_and(|t| t > Instant::now()) {
+            return true;
+        }
+    }
+    let base = state.config.loginhub_api_url.trim_end_matches('/');
+    let ativo = async {
+        let res = state
+            .http
+            .get(format!("{base}/auth/2fa/status"))
+            .bearer_auth(token)
+            .timeout(Duration::from_secs(3))
+            .send()
+            .await
+            .ok()?;
+        if !res.status().is_success() {
+            return None;
+        }
+        let body: Value = res.json().await.ok()?;
+        body.get("ativo").and_then(Value::as_bool)
+    }
+    .await
+    .unwrap_or(false);
+    let mut ate = state.hermes_2fa_ate.lock().unwrap_or_else(|p| p.into_inner());
+    *ate = ativo.then(|| Instant::now() + DONO_2FA_TTL);
+    ativo
+}
+
+fn limite_hermes_estourado(state: &AppState) -> bool {
+    let agora = Instant::now();
+    let mut v = state.hermes_chamadas.lock().unwrap_or_else(|p| p.into_inner());
+    v.retain(|t| agora.duration_since(*t) < Duration::from_secs(60));
+    if v.len() >= HERMES_LIMITE_POR_MIN {
+        return true;
+    }
+    v.push(agora);
+    false
+}
+
+/// Guarda da rota `/api/hermes/*`: o Hermes tem poder de servidor, então a trava é própria e mais estreita que a
+/// `require_auth`. Só JWT do hub (nunca `x-api-key` do bot), só o dono, 2FA ativo, revogação falhando FECHADA.
+/// Quem não é o dono recebe 404 (a rota "não existe"); token de outro app ou hub fora do ar, 401.
+pub async fn require_dono(State(state): State<AppState>, mut req: Request, next: Next) -> Result<Response, ApiError> {
+    let cfg = &state.config;
+    let Some(dono) = cfg.hermes_dono_id.filter(|_| cfg.hermes_api_key.is_some()) else {
+        return Err(ApiError::not_found());
+    };
+    let token = bearer(req.headers()).ok_or_else(ApiError::unauthorized)?.to_string();
+    let payload = verify_hub_token(&token, &cfg.jwt_secret, cfg.loginhub_app_id)
+        .map_err(|e| ApiError::with_message(StatusCode::UNAUTHORIZED, e.code, e.message))?;
+    let sub = payload.sub.as_ref().and_then(value_to_string).ok_or_else(ApiError::unauthorized)?;
+    let login_hub_id = sub.parse::<i64>().map_err(|_| ApiError::unauthorized())?;
+    if login_hub_id != dono {
+        return Err(ApiError::not_found());
+    }
+    let Some(iat) = payload.iat else { return Err(ApiError::unauthorized()) };
+    match piso_estrito(&state, &token).await {
+        Some(piso) if piso.is_none_or(|f| iat >= f) => {}
+        Some(_) => {
+            return Err(ApiError::with_message(
+                StatusCode::UNAUTHORIZED,
+                "SESSAO_REVOGADA",
+                "Sua sessao foi encerrada. Entre novamente.",
+            ))
+        }
+        None => {
+            return Err(ApiError::with_message(
+                StatusCode::UNAUTHORIZED,
+                "HUB_INDISPONIVEL",
+                "Não foi possível confirmar a sessão. Tente de novo.",
+            ))
+        }
+    }
+    if !segundo_fator_ativo(&state, &token).await {
+        return Err(ApiError::not_found());
+    }
+    if limite_hermes_estourado(&state) {
+        return Err(ApiError::with_message(StatusCode::TOO_MANY_REQUESTS, "LIMITE", "Muitas mensagens seguidas. Aguarde um minuto."));
+    }
+    req.extensions_mut().insert(AuthUser { login_hub_id });
+    Ok(next.run(req).await)
+}
+
 /// Guarda das rotas `/bot/*`: o bot apresenta a chave de serviço compartilhada.
 pub async fn require_bot_key(State(state): State<AppState>, req: Request, next: Next) -> Result<Response, ApiError> {
     let cfg = &state.config;

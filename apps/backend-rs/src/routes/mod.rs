@@ -1,7 +1,7 @@
 use axum::middleware::from_fn_with_state;
 use axum::Router;
 
-use crate::auth::{require_auth, require_bot_key};
+use crate::auth::{require_auth, require_bot_key, require_dono};
 use crate::modulos;
 use crate::state::AppState;
 use crate::sync;
@@ -10,6 +10,7 @@ mod bot;
 mod calendars;
 mod feed;
 mod groups;
+mod hermes;
 mod integrations;
 mod mail;
 mod note_folders;
@@ -69,5 +70,13 @@ pub fn api_router(state: &AppState) -> Router<AppState> {
     // Financeiro (ex-MoneyAPP): autenticado pela guarda do próprio módulo, mais as rotas públicas.
     let money = crate::money::routes::user_router(state).merge(crate::money::routes::public_router());
 
-    Router::new().nest("/feed", feed::router()).nest("/bot", bot).nest("/money", money).merge(authed)
+    let api = Router::new().nest("/feed", feed::router()).nest("/bot", bot).nest("/money", money).merge(authed);
+
+    // Hermes: fora do bloco `authed` (trava própria, sem a guarda comum nem a idempotência) e só registrada com dono e
+    // chave configurados; sem eles `/api/hermes/*` é um 404 qualquer.
+    if state.config.hermes_ligado() {
+        api.nest("/hermes", hermes::router().layer(from_fn_with_state(state.clone(), require_dono)))
+    } else {
+        api
+    }
 }

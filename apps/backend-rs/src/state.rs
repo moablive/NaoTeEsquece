@@ -25,6 +25,10 @@ pub struct AppState {
     pub mail_busy: Arc<Mutex<HashSet<String>>>,
     /// Dono de cada mudança sincronizável (vem do NOTIFY do Postgres); os `/sync/stream` abertos filtram por usuário.
     pub sync_tx: broadcast::Sender<String>,
+    /// Até quando o 2FA do dono já foi confirmado no hub (a rota do Hermes consulta de novo depois disso).
+    pub hermes_2fa_ate: Arc<Mutex<Option<Instant>>>,
+    /// Instantes das últimas chamadas à rota do Hermes (janela de 1 minuto).
+    pub hermes_chamadas: Arc<Mutex<Vec<Instant>>>,
 }
 
 impl AppState {
@@ -41,6 +45,8 @@ impl AppState {
             floors: Arc::new(Mutex::new(HashMap::new())),
             mail_busy: Arc::new(Mutex::new(HashSet::new())),
             sync_tx: broadcast::channel(256).0,
+            hermes_2fa_ate: Arc::new(Mutex::new(None)),
+            hermes_chamadas: Arc::new(Mutex::new(Vec::new())),
         }
     }
 }

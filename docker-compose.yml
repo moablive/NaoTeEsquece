@@ -37,6 +37,8 @@ services:
         # Aliases antigos (todoapp_*, lbs_todoapp_*) ficam: a rota da Cloudflare (todo.) aponta para lbs_todoapp_frontend.
         - todoapp_backend
         - lbs_todoapp_backend
+      # Única ponte até o Hermes do app (proxy sem porta publicada); ver docs/estudos/hermes-no-naoteesquece.md.
+      hermes_naoteesquece: {}
     expose:
     - "3000"
     restart: always
@@ -96,4 +98,6 @@ services:
 
 networks:
   awl_network:
+    external: true
+  hermes_naoteesquece:
     external: true
