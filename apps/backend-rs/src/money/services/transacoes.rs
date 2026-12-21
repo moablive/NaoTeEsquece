@@ -192,6 +192,8 @@ pub struct EntradaTx {
     pub account_id: Option<Option<Uuid>>,
     pub subscription_id: Option<Option<Uuid>>,
     pub empresa_id: Option<Option<Uuid>>,
+    /// `empresaId: "pessoal"`: força o lançamento como pessoal, sem herdar a empresa da conta.
+    pub empresa_pessoal: Option<bool>,
     pub receipt: Option<Option<Recibo>>,
 }
 
@@ -259,10 +261,19 @@ fn campos_tx(o: &Map<String, Value>) -> AppResult<EntradaTx> {
         e.category_id =
             Some(uuid_opt(v, "categoryId")?.ok_or_else(|| erro_campo("categoryId inválido"))?);
     }
+    // `empresaId`: UUID da empresa, `null` (vale a da conta) ou "pessoal" (nenhuma empresa, mesmo com a conta de uma).
+    if let Some(v) = o.get("empresaId") {
+        if v.as_str() == Some("pessoal") {
+            e.empresa_id = Some(None);
+            e.empresa_pessoal = Some(true);
+        } else {
+            e.empresa_id = Some(uuid_opt(v, "empresaId")?);
+            e.empresa_pessoal = Some(false);
+        }
+    }
     for (chave, dest) in [
         ("accountId", &mut e.account_id),
         ("subscriptionId", &mut e.subscription_id),
-        ("empresaId", &mut e.empresa_id),
     ] {
         if let Some(v) = o.get(chave) {
             *dest = Some(uuid_opt(v, chave)?);
@@ -330,6 +341,7 @@ pub struct TxRow {
     pub invoice_card_id: Option<Uuid>,
     pub receipt_mime_type: Option<String>,
     pub empresa_id: Option<Uuid>,
+    pub empresa_pessoal: bool,
     #[serde(serialize_with = "crate::money::util::ts")]
     pub created_at: DateTime<Utc>,
     #[serde(serialize_with = "crate::money::util::ts")]
@@ -339,7 +351,7 @@ pub struct TxRow {
 
 pub const TX_COLS: &str = "id, loginhub_id, description, amount::text as amount, type::text as \"type\", status::text as status, \
     occurred_at, category_id, account_id, subscription_id, investment_id, loan_id, invoice_card_id, receipt_mime_type, \
-    empresa_id, created_at, updated_at, (receipt_base64 is not null) as has_receipt";
+    empresa_id, empresa_pessoal, created_at, updated_at, (receipt_base64 is not null) as has_receipt";
 
 /// Delta de saldo de um lançamento pago: o valor assinado, ou o módulo em pagamento de fatura.
 pub fn delta_do_lancamento(amount: &str, fatura: bool) -> String {
@@ -493,6 +505,7 @@ pub struct TransacaoLista {
     pub subscription_id: Option<Uuid>,
     pub invoice_card_id: Option<Uuid>,
     pub empresa_id: Option<Uuid>,
+    pub empresa_pessoal: bool,
     pub has_receipt: bool,
     #[serde(serialize_with = "crate::money::util::ts")]
     pub created_at: DateTime<Utc>,
@@ -510,7 +523,7 @@ pub async fn listar_transacoes(
 
     let mut qb: QueryBuilder<sqlx::Postgres> = QueryBuilder::new(
         "select t.id, t.description, t.amount::text as amount, t.type::text as \"type\", t.status::text as status, \
-         t.occurred_at, t.category_id, t.account_id, t.subscription_id, t.invoice_card_id, t.empresa_id, \
+         t.occurred_at, t.category_id, t.account_id, t.subscription_id, t.invoice_card_id, t.empresa_id, t.empresa_pessoal, \
          (t.receipt_base64 is not null) as has_receipt, t.created_at \
          from money_transactions t left join money_accounts a on a.id = t.account_id \
          where t.loginhub_id = ",
@@ -538,14 +551,14 @@ pub async fn listar_transacoes(
     if let Some(id) = f.category_id {
         qb.push(" and t.category_id = ").push_bind(id);
     }
-    // Empresa efetiva: a do lançamento ou, sem ela, a da conta.
+    // Empresa efetiva: pessoal se marcado, senão a do lançamento ou, sem ela, a da conta.
     match f.empresa.as_deref() {
         Some("pessoal") => {
-            qb.push(" and coalesce(t.empresa_id, a.empresa_id) is null");
+            qb.push(" and (case when t.empresa_pessoal then null else coalesce(t.empresa_id, a.empresa_id) end) is null");
         }
         Some(e) => {
             if let Some(id) = uuid_zod(e) {
-                qb.push(" and coalesce(t.empresa_id, a.empresa_id) = ")
+                qb.push(" and (case when t.empresa_pessoal then null else coalesce(t.empresa_id, a.empresa_id) end) = ")
                     .push_bind(id);
             }
         }

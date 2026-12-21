@@ -354,7 +354,7 @@ pub async fn resumo_por_empresa(
     .fetch_all(db)
     .await?;
     let movimento = sqlx::query_as::<_, Mov>(
-        "select coalesce(t.empresa_id, a.empresa_id) as empresa_id,
+        "select (case when t.empresa_pessoal then null else coalesce(t.empresa_id, a.empresa_id) end) as empresa_id,
            coalesce(sum(case when t.status = 'paid' and t.type = 'income' and t.occurred_at >= $2 and t.occurred_at < $3 then t.amount end), 0)::text as receitas,
            coalesce(sum(case when t.status = 'paid' and t.type = 'expense' and t.occurred_at >= $2 and t.occurred_at < $3 then t.amount end), 0)::text as despesas,
            coalesce(sum(case when t.status = 'pending' and t.type = 'income' and t.occurred_at < $3 then t.amount end), 0)::text as pend_receber,

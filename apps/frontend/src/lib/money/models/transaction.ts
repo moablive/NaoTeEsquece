@@ -47,8 +47,8 @@ export const createTransactionSchema = z
     categoryId: z.string().uuid(),
     accountId: z.string().uuid().nullish(),
     subscriptionId: z.string().uuid().nullish(),
-    // Nulo = vale a empresa da conta; sem conta ou conta sem empresa = pessoal.
-    empresaId: z.string().uuid().nullish(),
+    // Nulo = vale a empresa da conta; sem conta ou conta sem empresa = pessoal; "pessoal" = sem empresa, mesmo numa conta de empresa.
+    empresaId: z.union([z.string().uuid(), z.literal('pessoal')]).nullish(),
     receipt: receiptSchema.nullable().optional(),
   })
   .strict()
@@ -109,6 +109,8 @@ export interface Transaction {
   investmentId?: string | null;
   invoiceCardId?: string | null;
   empresaId?: string | null;
+  /** Marcado como "sem empresa": não herda a empresa da conta. */
+  empresaPessoal?: boolean;
   hasReceipt: boolean;
   createdAt?: string;
   updatedAt?: string;

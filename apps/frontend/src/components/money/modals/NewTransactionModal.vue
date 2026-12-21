@@ -25,8 +25,8 @@ const status = ref<'paid' | 'pending'>('paid');
 const occurredAt = ref(getLocalYMDHM());
 const categoryId = ref<string | ''>('');
 const accountId = ref<string | ''>('');
-// Empresa do lançamento; null = vale a empresa da conta (sem conta = pessoal).
-const empresaId = ref<string | null>(null);
+// Empresa do lançamento; null = vale a empresa da conta (sem conta = pessoal); 'pessoal' = sem empresa, mesmo numa conta de empresa.
+const empresaId = ref<string | 'pessoal' | null>(null);
 const empresasStore = useMoneyEmpresasStore();
 const empresaDaConta = computed(() => {
   const conta = accounts.value.find((a) => a.id === accountId.value);
@@ -100,7 +100,7 @@ watch(
       occurredAt.value = formatLocalYMDHM(props.transaction.occurredAt);
       categoryId.value = props.transaction.categoryId;
       accountId.value = props.transaction.accountId || '';
-      empresaId.value = props.transaction.empresaId ?? null;
+      empresaId.value = props.transaction.empresaPessoal ? 'pessoal' : (props.transaction.empresaId ?? null);
       receiptFile.value = null;
       removeExistingReceipt.value = false;
       error.value = null;
@@ -348,6 +348,7 @@ function onFileChange(e: Event) {
           class="w-full bg-m-surface-overlay border border-m-surface-border rounded-xl px-3 py-2"
         >
           <option :value="null">Da conta ({{ empresaDaConta }})</option>
+          <option value="pessoal">Sem empresa (pessoal)</option>
           <option v-for="e in empresasStore.items" :key="e.id" :value="e.id">{{ e.nome }}</option>
         </select>
       </label>

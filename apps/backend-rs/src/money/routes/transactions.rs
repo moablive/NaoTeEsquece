@@ -111,8 +111,8 @@ async fn inserir(
     }
     let row: TxRow = sqlx::query_as(&(format!(
         "insert into money_transactions (loginhub_id, description, amount, type, status, occurred_at, category_id, account_id,
-           empresa_id, receipt_base64, receipt_mime_type)
-         values ($1, $2, $3::numeric, $4::money_transaction_type, $5::money_transaction_status, $6, $7, $8, $9, $10, $11)
+           empresa_id, empresa_pessoal, receipt_base64, receipt_mime_type)
+         values ($1, $2, $3::numeric, $4::money_transaction_type, $5::money_transaction_status, $6, $7, $8, $9, $10, $11, $12)
          returning {TX_COLS}"
     )))
     .bind(loginhub_id)
@@ -124,6 +124,7 @@ async fn inserir(
     .bind(categoria)
     .bind(conta)
     .bind(e.empresa_id.flatten())
+    .bind(e.empresa_pessoal.unwrap_or(false))
     .bind(recibo.map(|r| r.base64.clone()))
     .bind(recibo.map(|r| r.mime.clone()))
     .fetch_one(&mut **tx)
@@ -242,9 +243,9 @@ async fn atualizar(
     let depois: TxRow = sqlx::query_as(&(format!(
         "update money_transactions set description = $3, amount = $4::numeric, type = $5::money_transaction_type,
            status = $6::money_transaction_status, occurred_at = $7, category_id = $8, account_id = $9, subscription_id = $10,
-           empresa_id = $11,
-           receipt_base64 = case when $12::bool then $13::text else receipt_base64 end,
-           receipt_mime_type = case when $12::bool then $14::text else receipt_mime_type end,
+           empresa_id = $11, empresa_pessoal = $12,
+           receipt_base64 = case when $13::bool then $14::text else receipt_base64 end,
+           receipt_mime_type = case when $13::bool then $15::text else receipt_mime_type end,
            updated_at = now()
          where id = $1 and loginhub_id = $2 returning {TX_COLS}"
     )))
@@ -259,6 +260,7 @@ async fn atualizar(
     .bind(e.account_id.unwrap_or(antes.account_id))
     .bind(e.subscription_id.unwrap_or(antes.subscription_id))
     .bind(e.empresa_id.unwrap_or(antes.empresa_id))
+    .bind(e.empresa_pessoal.unwrap_or(antes.empresa_pessoal))
     .bind(trocar_recibo)
     .bind(recibo.map(|r| r.base64.clone()))
     .bind(recibo.map(|r| r.mime.clone()))
