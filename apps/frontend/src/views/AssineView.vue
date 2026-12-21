@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Página de venda do Não Te Esquece: pública, sem sessão. Quem já tem conta vai pelo "Entrar".
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   brl,
@@ -77,6 +77,29 @@ async function enviar() {
   }
 }
 
+// Entrada suave ao rolar: cada bloco marcado com data-rev ganha .visto quando entra na tela.
+// Sem JS (ou com "reduzir movimento") nada fica escondido.
+const raiz = ref<HTMLElement | null>(null);
+const animado = ref(false);
+let observador: IntersectionObserver | null = null;
+
+onMounted(() => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  animado.value = true;
+  observador = new IntersectionObserver(
+    (itens) => {
+      for (const i of itens) {
+        if (!i.isIntersecting) continue;
+        i.target.classList.add('visto');
+        observador?.unobserve(i.target);
+      }
+    },
+    { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
+  );
+  raiz.value?.querySelectorAll('[data-rev]').forEach((el) => observador?.observe(el));
+});
+onBeforeUnmount(() => observador?.disconnect());
+
 const { modo: modoPwa, instalando: instalandoPwa, instalar: instalarPwa } = useInstalarPwa();
 
 const FAQ = [
@@ -89,7 +112,7 @@ const FAQ = [
 </script>
 
 <template>
-  <div class="lp">
+  <div ref="raiz" class="lp" :class="{ anima: animado }">
     <nav class="wrap nav">
       <div class="logo"><img src="/logo/icon-192.png" alt="" width="32" height="32" />Não Te Esquece</div>
       <div class="nav-acoes">
@@ -118,12 +141,12 @@ const FAQ = [
       </div>
     </header>
 
-    <section id="modulos" class="wrap">
+    <section id="modulos" class="wrap" data-rev>
       <p class="eyebrow">Quatro módulos, cada um vale sozinho</p>
       <h2>Comece pelo que dói mais.</h2>
       <p class="lead">Os módulos usam a mesma conta e o mesmo bot do Telegram. Assine um agora e some outro depois, sem perder nada.</p>
       <div class="modulos">
-        <article v-for="m in MODULOS" :key="m.id" class="modulo">
+        <article v-for="(m, n) in MODULOS" :key="m.id" class="modulo" data-rev :style="{ '--i': n }">
           <span class="tag">{{ m.nome }}</span>
           <h3>{{ m.resumo }}</h3>
           <ul>
@@ -134,7 +157,7 @@ const FAQ = [
       </div>
     </section>
 
-    <section id="planos" class="wrap">
+    <section id="planos" class="wrap" data-rev>
       <p class="eyebrow">Monte o seu plano</p>
       <h2>Pague só pelo que usa. Leve tudo por menos.</h2>
       <p class="lead">Marque os módulos. Se a soma passar do valor do Completo, a página já cobra o Completo.</p>
@@ -153,7 +176,7 @@ const FAQ = [
         <aside class="resumo" aria-live="polite">
           <div class="linha"><span>Soma dos módulos</span><span>{{ brl(cotacao.soma) }}</span></div>
           <div class="linha"><span>Plano Completo</span><span>{{ brl(precoCompleto(ciclo)) }}</span></div>
-          <div class="grande-preco">{{ brl(cotacao.total) }}</div>
+          <div :key="cotacao.total" class="grande-preco">{{ brl(cotacao.total) }}</div>
           <div class="por">{{ ciclo === 'mensal' ? 'por mês' : 'por ano' }} · {{ marcados.length ? nomesMarcados : 'nenhum módulo' }}</div>
           <div v-if="cotacao.completo" class="selo">Economia de {{ brl(cotacao.economia) }}{{ sufixo }}</div>
           <p class="nota">
@@ -183,31 +206,31 @@ const FAQ = [
       </div>
     </section>
 
-    <section id="instalar" class="wrap">
+    <section id="instalar" class="wrap" data-rev>
       <p class="eyebrow">Instale o app</p>
       <h2>No Mac, no Windows e no Android.</h2>
       <p class="lead">Mesma conta, mesmos dados, com ícone próprio e janela sem a barra do navegador.</p>
       <div class="plataformas">
-        <article class="plataforma">
+        <article class="plataforma" data-rev :style="{ '--i': 0 }">
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.2c-1-.9-2.4-1.3-3.6-1.1C5.9 6.5 4.2 9 4.2 12c0 3.3 2.2 7.6 4.3 7.6.9 0 1.5-.5 3.5-.5s2.6.5 3.5.5c1.6 0 3.2-2.4 4-4.3-2-.8-3-2.600-2.900-4.400.1-1.500.9-2.600 2-3.300-1-1.300-2.400-1.700-3.700-1.600-1.100.1-2 .6-2.900 1.100Z" fill="currentColor"/><path d="M12.700 5.500c-.1-1.700 1-3.200 2.700-3.500.2 1.700-.9 3.300-2.700 3.500Z" fill="currentColor"/></svg>
           <h3>Mac</h3>
           <p>Instalador .dmg para Intel e Apple Silicon.</p>
           <a :href="DOWNLOAD_MAC" class="btn">Download</a>
         </article>
-        <article class="plataforma">
+        <article class="plataforma" data-rev :style="{ '--i': 1 }">
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.500 10.500 4.400v7.100H3V5.500Zm8.600-1.300L21 2.800v8.700h-9.400V4.200ZM3 12.500h7.500v7.100L3 18.500v-6Zm8.600 0H21v8.700l-9.400-1.400v-7.300Z" fill="currentColor"/></svg>
           <h3>Windows</h3>
           <p>Instalador .exe para Windows 10 e 11.</p>
           <a :href="DOWNLOAD_WINDOWS" class="btn">Download</a>
         </article>
-        <article class="plataforma">
+        <article class="plataforma" data-rev :style="{ '--i': 2 }">
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v8a1.500 1.500 0 0 1-1.500 1.500H16V22a1.200 1.200 0 0 1-2.400 0v-2.500h-3.200V22A1.200 1.200 0 0 1 8 22v-2.500H6.500A1.500 1.500 0 0 1 5 18v-8Zm-2.700 0a1.200 1.200 0 0 1 2.400 0v5.500a1.200 1.200 0 0 1-2.400 0V10Zm17 0a1.200 1.200 0 0 1 2.400 0v5.500a1.200 1.200 0 0 1-2.400 0V10ZM5.200 8.800C5.500 6.200 7.500 4.300 10 4L8.700 2.200a.5.500 0 1 1 .8-.6L11 3.700a6 6 0 0 1 2 0l1.500-2.100a.5.500 0 1 1 .8.600L14 4c2.500.3 4.500 2.200 4.800 4.800H5.200Zm4.300-2.600a.7.7 0 1 0 0 1.400.7.7 0 0 0 0-1.400Zm5 0a.7.7 0 1 0 0 1.400.7.7 0 0 0 0-1.400Z" fill="currentColor"/></svg>
           <h3>Android</h3>
           <p>Abra esta página no Chrome e toque em Instalar app.</p>
           <button v-if="modoPwa === 'prompt'" type="button" class="btn" :disabled="instalandoPwa" @click="instalarPwa">Download</button>
           <span v-else class="em-breve">Pelo menu do Chrome</span>
         </article>
-        <article class="plataforma">
+        <article class="plataforma" data-rev :style="{ '--i': 3 }">
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.500" y="2" width="11" height="20" rx="2.500" fill="none" stroke="currentColor" stroke-width="1.800"/><circle cx="12" cy="18.800" r="1" fill="currentColor"/></svg>
           <h3>iPhone e iPad</h3>
           <p>O app para iOS está a caminho.</p>
@@ -216,7 +239,7 @@ const FAQ = [
       </div>
     </section>
 
-    <section class="wrap">
+    <section class="wrap" data-rev>
       <p class="eyebrow">Como fica</p>
       <h2>Cinco planos, um com {{ descontoPct }}% de desconto.</h2>
       <div class="tabela">
@@ -231,7 +254,7 @@ const FAQ = [
       <p class="lead">Separados, os quatro somam {{ brl(somaTodos) }} por mês. No Completo são {{ brl(COMPLETO_MENSAL) }}.</p>
     </section>
 
-    <section class="wrap">
+    <section class="wrap" data-rev>
       <p class="eyebrow">Perguntas</p>
       <h2>O que as pessoas perguntam antes de assinar.</h2>
       <details v-for="[p, r] in FAQ" :key="p"><summary>{{ p }}</summary><p>{{ r }}</p></details>
@@ -335,5 +358,78 @@ details p { color: var(--muted); margin: 10px 0 0; max-width: 62ch; }
   .modulos, .campos { grid-template-columns: 1fr; }
   .resumo { position: static; }
   .cartao:nth-child(n) { margin-left: 0; }
+}
+/* ===== Movimento e hover ===== */
+.btn, .cartao, .modulo, .opcao, .plataforma, .seg button, .tag, .logo img, .ponto, .icone, details, tbody tr {
+  transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease, border-color .2s ease, background-color .2s ease, color .2s ease, opacity .2s ease, filter .2s ease;
+}
+.btn { position: relative; overflow: hidden; isolation: isolate; }
+.btn::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%); transform: translateX(-120%); transition: transform .6s ease; }
+.btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent) 55%, transparent); filter: brightness(1.06); }
+.btn:hover:not(:disabled)::after { transform: translateX(120%); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(.97); box-shadow: none; }
+.btn.ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: none; }
+.btn.amarelo:hover:not(:disabled) { box-shadow: 0 8px 22px -6px rgba(255,210,63,.65); }
+.logo:hover img { transform: rotate(-8deg) scale(1.12); }
+
+.cartao:hover { transform: translateX(8px) scale(1.02); border-color: var(--accent); box-shadow: 0 12px 28px -12px rgba(19,32,59,.35); }
+.cartao:hover .ponto { transform: rotate(-10deg) scale(1.12); }
+
+.modulo:hover { transform: translateY(-6px); border-color: var(--accent); box-shadow: 0 18px 36px -16px rgba(19,32,59,.4); }
+.modulo:hover .tag { background: var(--note); color: var(--note-ink); border-color: var(--note); }
+.opcao:hover { transform: translateX(4px); border-color: var(--accent); box-shadow: 0 8px 20px -12px rgba(19,32,59,.4); }
+.opcao:has(input:checked) { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.opcao input { transition: transform .2s ease; } .opcao input:checked { transform: scale(1.15); }
+.seg button:hover:not([aria-pressed='true']) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+/* Cards de download */
+.plataforma { position: relative; overflow: hidden; }
+.plataforma::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--note)); transform: scaleX(0); transform-origin: left; transition: transform .35s ease; }
+.plataforma:hover { transform: translateY(-8px) scale(1.02); border-color: var(--accent); box-shadow: 0 22px 40px -16px rgba(31,79,224,.45); }
+.plataforma:hover::before { transform: scaleX(1); }
+.plataforma:hover .icone { transform: scale(1.18) rotate(-6deg); }
+.plataforma .btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.05); }
+.plataforma:hover .em-breve { border-color: var(--accent); color: var(--accent); }
+
+tbody tr:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+tr.completo:hover td { background: var(--note); filter: brightness(1.05); }
+details:hover { border-color: var(--accent); }
+details[open] summary { color: var(--accent); }
+summary { transition: color .2s ease, padding-left .2s ease; } summary:hover { color: var(--accent); padding-left: 6px; }
+details[open] p { animation: desce .3s ease; }
+.campos input { transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.campos input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); outline: 0; }
+
+/* Entrada no carregamento (hero) */
+.hero h1, .hero p, .cta { animation: sobe .7s cubic-bezier(.2,.8,.2,1) both; }
+.hero p { animation-delay: .12s; } .cta { animation-delay: .24s; }
+.nav { animation: desce .5s ease both; }
+.hero mark { background-image: linear-gradient(var(--note), var(--note)); background-size: 0% 100%; background-repeat: no-repeat; animation: marca .9s .5s ease forwards; background-color: transparent; }
+.cartao { animation: entra .6s cubic-bezier(.2,.8,.2,1) both, flutua 5s ease-in-out infinite; }
+.cartao:nth-child(1) { animation-delay: .2s, .8s; } .cartao:nth-child(2) { animation-delay: .35s, 1.4s; }
+.cartao:nth-child(3) { animation-delay: .5s, 2s; } .cartao:nth-child(4) { animation-delay: .65s, 2.6s; }
+.cartao:hover { animation-play-state: running, paused; }
+
+/* Entrada ao rolar */
+.anima [data-rev] { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease, border-color .2s ease; transition-delay: calc(var(--i, 0) * 90ms); }
+.anima [data-rev].visto { opacity: 1; transform: none; }
+.anima .modulo.visto:hover, .anima .plataforma.visto:hover { transition-delay: 0s; }
+.anima .modulo.visto:hover { transform: translateY(-6px); }
+.anima .plataforma.visto:hover { transform: translateY(-8px) scale(1.02); }
+
+.grande-preco { animation: pop .35s ease; display: inline-block; }
+.selo { animation: pop .4s ease; }
+.cadastro { animation: sobe .5s cubic-bezier(.2,.8,.2,1) both; }
+.resumo { transition: box-shadow .3s ease; } .resumo:hover { box-shadow: 0 24px 44px -18px rgba(19,32,59,.55); }
+
+@keyframes sobe { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes desce { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@keyframes entra { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes flutua { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+@keyframes pop { 0% { transform: scale(.88); opacity: .4; } 60% { transform: scale(1.06); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes marca { to { background-size: 100% 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .lp *, .lp *::before, .lp *::after { animation: none !important; transition-duration: .01ms !important; }
+  .hero mark { background-size: 100% 100%; }
 }
 </style>
