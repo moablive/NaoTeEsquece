@@ -10,6 +10,9 @@
     </button>
     <VersionBadge embutido />
     <span class="flex-1" />
+    <button v-if="hermesDisponivel" class="w-9 h-8 flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--accent)] hover:bg-[var(--bg-hover)] transition-colors" title="Hermes" @click="router.push('/hermes')">
+      <SparklesIcon class="w-5 h-5" />
+    </button>
     <button class="w-9 h-8 flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--accent)] hover:bg-[var(--bg-hover)] transition-colors" title="Configurações" @click="emit('settings')">
       <Cog6ToothIcon class="w-5 h-5" />
     </button>
@@ -22,7 +25,11 @@
 <script setup lang="ts">
 import VersionBadge from '@/components/VersionBadge.vue';
 import { pedirMenuNotas } from '@/composables/useMenuNotas';
-import { Bars3Icon, Cog6ToothIcon, ArrowRightOnRectangleIcon } from '@heroicons/vue/24/outline';
+import { Bars3Icon, Cog6ToothIcon, ArrowRightOnRectangleIcon, SparklesIcon } from '@heroicons/vue/24/outline';
+import { useRouter } from 'vue-router';
+import { hermesDisponivel } from '@/composables/useHermes';
+
+const router = useRouter();
 
 const props = defineProps<{ notas?: boolean }>();
 const emit = defineEmits<{ (e: 'settings'): void; (e: 'logout'): void }>();

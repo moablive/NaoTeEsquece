@@ -193,6 +193,7 @@ export const useAuthStore = defineStore('auth', {
       // Dados offline de todas as contas saem do aparelho junto com a sessão.
       // Import dinâmico: o sincronismo importa o client, que importa este store.
       const limpeza = Promise.all([limparCacheOffline(), import('../lib/sync').then((m) => m.apagarBancoLocal())]);
+      void import('../composables/useHermes').then((m) => m.esquecerHermes());
       hub.logout();
       this.token = null;
       this.challengeToken = null;

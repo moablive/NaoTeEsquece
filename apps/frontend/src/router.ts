@@ -50,6 +50,12 @@ const router = createRouter({
       name: 'dashboard',
       component: () => import('./views/DashboardView.vue'),
     },
+    {
+      // Só o dono entra (o menu só aparece quando /api/hermes/ping responde 200; a trava de verdade é a do backend).
+      path: '/hermes',
+      name: 'hermes',
+      component: () => import('./views/HermesView.vue'),
+    },
   ],
 });
 

@@ -490,6 +490,14 @@
           <Bars3Icon class="w-5 h-5 text-[var(--muted)]" /> Menu das notas
         </button>
         <button
+          v-if="hermesDisponivel"
+          type="button"
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] text-[var(--text)] hover:bg-[var(--bg-hover)]"
+          @click="isMaisOpen = false; router.push('/hermes')"
+        >
+          <SparklesIcon class="w-5 h-5 text-[var(--muted)]" /> Hermes
+        </button>
+        <button
           type="button"
           class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] text-[var(--text)] hover:bg-[var(--bg-hover)]"
           @click="isSettingsOpen = true; isMaisOpen = false"
@@ -779,7 +787,11 @@ import SettingsModal from '@/components/SettingsModal.vue';
 import BarraPerfil from '@/components/BarraPerfil.vue';
 import VersionBadge from '@/components/VersionBadge.vue';
 import { pedirMenuNotas } from '@/composables/useMenuNotas';
-import { EllipsisHorizontalIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
+import { EllipsisHorizontalIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon, MagnifyingGlassIcon, SparklesIcon } from '@heroicons/vue/24/outline';
+import { useRouter } from 'vue-router';
+import { hermesDisponivel, verificarHermes } from '@/composables/useHermes';
+
+const router = useRouter();
 import '@/composables/useTheme'; // aplica o tema salvo já no carregamento
 import { setAppBadge } from '@/composables/useAppBadge';
 
@@ -1202,6 +1214,7 @@ function onVisible() {
 let pollId: number | undefined;
 
 onMounted(async () => {
+  void verificarHermes();
   await modulosStore.carregar();
   if (modulosStore.tem('tarefas')) tasksStore.fetchAll();
   window.addEventListener('keydown', onViewShortcut, true);
