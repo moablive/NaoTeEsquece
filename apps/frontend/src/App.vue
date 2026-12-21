@@ -7,17 +7,17 @@
 
   <!-- Fora do router-view de proposito: sobrevivem a troca de rota. -->
   <!-- No dashboard o par Reload/versão mora dentro da barra inferior (BarraPerfil). -->
-  <VersionBadge v-if="route.name !== 'dashboard'" />
+  <VersionBadge v-if="route.name !== 'dashboard' && !paginaPublica" />
   <!-- Oferta de instalar o PWA — no topo, para não disputar o rodapé com o
        aviso de versão quando os dois caírem na mesma carga. -->
   <OfflineBanner />
   <SyncBanner />
-  <InstallBanner />
+  <InstallBanner v-if="!paginaPublica" />
   <AvisoVersaoNova />
 </template>
 
 <script setup lang="ts">
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useTasksStore } from '@/stores/tasks';
@@ -29,6 +29,8 @@ import VersionBadge from '@/components/VersionBadge.vue';
 import AvisoVersaoNova from '@/components/AvisoVersaoNova.vue';
 
 const route = useRoute();
+// Página de venda (/assine...): quem baixa o instalador não precisa do Reload/versão nem da oferta de instalar o PWA.
+const paginaPublica = computed(() => String(route.name ?? '').startsWith('assine'));
 
 // Initialize auth state
 useAuthStore();
