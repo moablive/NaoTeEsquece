@@ -12,7 +12,7 @@
 set -euo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
 MAC=${MAC_SSH:-mac}
-DESTINO=${DESTINO:-/mnt/nvme2tb/instaladores/naoteesquece}
+DESTINO=${DESTINO:-$AQUI/instaladores}
 REMOTO='~/naoteesquece-desktop-build'
 VERSAO=$(sed -n 's/^version = "\(.*\)"/\1/p' "$AQUI/src-tauri/Cargo.toml" | head -1)
 PREPARA='export PATH=$HOME/.cargo/bin:/usr/local/bin:/opt/homebrew/bin:$PATH'
