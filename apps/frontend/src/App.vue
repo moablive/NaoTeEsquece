@@ -13,7 +13,6 @@
   <OfflineBanner />
   <SyncBanner />
   <InstallBanner />
-  <UpdateBanner />
 </template>
 
 <script setup lang="ts">
@@ -25,7 +24,6 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import InstallBanner from '@/components/InstallBanner.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
 import SyncBanner from '@/components/SyncBanner.vue';
-import UpdateBanner from '@/components/UpdateBanner.vue';
 import VersionBadge from '@/components/VersionBadge.vue';
 
 const route = useRoute();
