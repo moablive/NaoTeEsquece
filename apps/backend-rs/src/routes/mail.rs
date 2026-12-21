@@ -255,6 +255,10 @@ async fn update_account(
     .bind(secret)
     .fetch_one(&st.db)
     .await?;
+    // Religou, trocou a senha ou mudou a janela: sincroniza já, sem esperar o próximo ciclo.
+    if row.enabled && (b.enabled == Some(true) || b.password.is_some() || b.sync_days.is_some()) {
+        queue_sync(&st, &row.id);
+    }
     Ok(Json(row))
 }
 

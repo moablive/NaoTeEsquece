@@ -629,6 +629,9 @@ async fn vigiar(state: AppState, account_id: String) {
 }
 
 /// Mantém um vigia por conta ligada: conta nova ganha, conta removida ou desligada perde.
+/// De quanto em quanto tempo a lista de contas é conferida: conta nova ganha o vigia em até esse tempo.
+const WATCHERS_REVISAO_SEG: u64 = 15;
+
 fn start_watchers(state: AppState) {
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(30)).await;
@@ -652,7 +655,7 @@ fn start_watchers(state: AppState) {
                     .entry(id.clone())
                     .or_insert_with(|| tokio::spawn(vigiar(state.clone(), id)));
             }
-            tokio::time::sleep(Duration::from_secs(60)).await;
+            tokio::time::sleep(Duration::from_secs(WATCHERS_REVISAO_SEG)).await;
         }
     });
 }

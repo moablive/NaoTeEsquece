@@ -1,8 +1,6 @@
-import { dentroDoAppDesktop } from '@/lib/appDesktop';
-
 const CHAVE_EMAIL = 'nte_email_offline';
 
-/** E-mail offline neste aparelho (só cabeçalhos e prévia). Padrão: ligado no app desktop, desligado no navegador. */
+/** E-mail offline neste aparelho (só cabeçalhos e prévia). Padrão: ligado em todo aparelho (o servidor já sincroniza as caixas o tempo todo); só o aparelho que desligou fica sem. */
 export function emailOfflineLigado(): boolean {
   try {
     const v = localStorage.getItem(CHAVE_EMAIL);
@@ -11,7 +9,7 @@ export function emailOfflineLigado(): boolean {
   } catch {
     /* sem localStorage */
   }
-  return dentroDoAppDesktop();
+  return true;
 }
 
 export function definirEmailOffline(ligado: boolean): void {
