@@ -193,12 +193,14 @@ const FAQ = [
           <h3>Mac</h3>
           <p>Instalador .dmg para Intel e Apple Silicon.</p>
           <a :href="DOWNLOAD_MAC" class="btn">Baixar para Mac</a>
+          <small class="dica">Se o macOS bloquear o app: arraste para Aplicativos, clique com o botão direito e escolha Abrir.</small>
         </article>
         <article class="plataforma">
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.500 10.500 4.400v7.100H3V5.500Zm8.600-1.300L21 2.800v8.700h-9.400V4.200ZM3 12.500h7.500v7.100L3 18.500v-6Zm8.600 0H21v8.700l-9.400-1.400v-7.300Z" fill="currentColor"/></svg>
           <h3>Windows</h3>
           <p>Instalador .exe para Windows 10 e 11.</p>
           <a :href="DOWNLOAD_WINDOWS" class="btn">Baixar para Windows</a>
+          <small class="dica">Se aparecer o aviso do Windows, toque em Mais informações e depois em Executar assim mesmo.</small>
         </article>
         <article class="plataforma">
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v8a1.500 1.500 0 0 1-1.500 1.500H16V22a1.200 1.200 0 0 1-2.400 0v-2.500h-3.200V22A1.200 1.200 0 0 1 8 22v-2.500H6.500A1.500 1.500 0 0 1 5 18v-8Zm-2.700 0a1.200 1.200 0 0 1 2.400 0v5.500a1.200 1.200 0 0 1-2.400 0V10Zm17 0a1.200 1.200 0 0 1 2.400 0v5.500a1.200 1.200 0 0 1-2.400 0V10ZM5.200 8.800C5.500 6.200 7.500 4.300 10 4L8.700 2.200a.5.500 0 1 1 .8-.6L11 3.700a6 6 0 0 1 2 0l1.500-2.100a.5.500 0 1 1 .8.600L14 4c2.500.3 4.500 2.200 4.800 4.800H5.200Zm4.300-2.600a.7.7 0 1 0 0 1.400.7.7 0 0 0 0-1.400Zm5 0a.7.7 0 1 0 0 1.400.7.7 0 0 0 0-1.400Z" fill="currentColor"/></svg>
@@ -325,6 +327,7 @@ details p { color: var(--muted); margin: 10px 0 0; max-width: 62ch; }
 .plataforma h3 { font-size: 22px; }
 .plataforma p { color: var(--muted); margin: 0; font-size: 14px; flex: 1; }
 .plataforma .btn { text-align: center; }
+.plataforma .dica { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .em-breve { display: inline-block; text-align: center; font: 600 13px 'Inter', sans-serif; color: var(--muted); border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 14px; }
 @media (max-width: 820px) { .plataformas { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) { .plataformas { grid-template-columns: 1fr; } }
