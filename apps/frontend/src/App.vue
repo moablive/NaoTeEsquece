@@ -13,6 +13,7 @@
   <OfflineBanner />
   <SyncBanner />
   <InstallBanner />
+  <AvisoVersaoNova />
 </template>
 
 <script setup lang="ts">
@@ -25,6 +26,7 @@ import InstallBanner from '@/components/InstallBanner.vue';
 import OfflineBanner from '@/components/OfflineBanner.vue';
 import SyncBanner from '@/components/SyncBanner.vue';
 import VersionBadge from '@/components/VersionBadge.vue';
+import AvisoVersaoNova from '@/components/AvisoVersaoNova.vue';
 
 const route = useRoute();
 
