@@ -26,7 +26,7 @@ const occurredAt = ref(getLocalYMDHM());
 const categoryId = ref<string | ''>('');
 const accountId = ref<string | ''>('');
 // Empresa do lançamento. null = ainda não escolhida: vale a da conta (sem conta = pessoal); 'pessoal' = sem empresa,
-// mesmo numa conta de empresa. A tela mostra uma lista só: "Sem empresa" e as empresas, já marcada a da conta.
+// mesmo numa conta de empresa. A tela mostra uma lista só: "— sem empresa —" e as empresas, já marcada a da conta.
 const empresaId = ref<string | 'pessoal' | null>(null);
 const empresasStore = useMoneyEmpresasStore();
 const empresaSelecionada = computed<string>({
@@ -351,7 +351,7 @@ function onFileChange(e: Event) {
           v-model="empresaSelecionada"
           class="w-full bg-m-surface-overlay border border-m-surface-border rounded-xl px-3 py-2"
         >
-          <option value="pessoal">Sem empresa</option>
+          <option value="pessoal">— sem empresa —</option>
           <option v-for="e in empresasStore.items" :key="e.id" :value="e.id">{{ e.nome }}</option>
         </select>
       </label>
