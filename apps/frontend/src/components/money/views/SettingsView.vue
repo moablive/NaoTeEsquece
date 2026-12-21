@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import MoneyLink from '@/components/money/MoneyLink.vue';
 import FotoPerfilCard from '@/components/money/FotoPerfilCard.vue';
+import VersionBadge from '@/components/VersionBadge.vue';
 import { ref, computed, onMounted } from 'vue';
 import { useMoneySettingsStore } from '@/stores/money/settings';
 import { api } from '@/lib/money/api';
@@ -92,6 +93,14 @@ async function save() {
       <!-- Foto de perfil: salva na hora, sem depender do "Salvar Alterações" lá embaixo. -->
       <FotoPerfilCard />
 
+      <!-- Versão do app: o botão vira "Atualizar" quando há deploy novo no ar. -->
+      <div class="mb-6 flex items-center justify-between gap-4">
+        <div>
+          <p class="text-m-fg font-medium">Versão do app</p>
+          <p class="text-sm text-m-muted mt-1">O botão vira "Atualizar" quando há uma versão nova no ar; "Reload" recarrega a atual.</p>
+        </div>
+        <VersionBadge embutido />
+      </div>
 
 
       <div class="mb-6">
