@@ -25,12 +25,15 @@ const status = ref<'paid' | 'pending'>('paid');
 const occurredAt = ref(getLocalYMDHM());
 const categoryId = ref<string | ''>('');
 const accountId = ref<string | ''>('');
-// Empresa do lançamento; null = vale a empresa da conta (sem conta = pessoal); 'pessoal' = sem empresa, mesmo numa conta de empresa.
+// Empresa do lançamento. null = ainda não escolhida: vale a da conta (sem conta = pessoal); 'pessoal' = sem empresa,
+// mesmo numa conta de empresa. A tela mostra uma lista só: "Sem empresa" e as empresas, já marcada a da conta.
 const empresaId = ref<string | 'pessoal' | null>(null);
 const empresasStore = useMoneyEmpresasStore();
-const empresaDaConta = computed(() => {
-  const conta = accounts.value.find((a) => a.id === accountId.value);
-  return empresasStore.nomeDe(conta?.empresaId ?? null);
+const empresaSelecionada = computed<string>({
+  get: () => empresaId.value ?? accounts.value.find((a) => a.id === accountId.value)?.empresaId ?? 'pessoal',
+  set: (v) => {
+    empresaId.value = v;
+  },
 });
 const receiptFile = ref<File | null>(null);
 const removeExistingReceipt = ref(false);
@@ -329,6 +332,7 @@ function onFileChange(e: Event) {
           <select
             v-model="accountId"
             class="w-full bg-m-surface-overlay border border-m-surface-border rounded-xl px-3 py-2"
+            @change="empresaId = null"
           >
             <option value="">— sem conta —</option>
             <optgroup label="Contas" v-if="normalAccounts.length > 0">
@@ -344,11 +348,10 @@ function onFileChange(e: Event) {
       <label v-if="empresasStore.items.length > 0" class="block space-y-1">
         <span class="text-xs uppercase tracking-wide text-m-muted">Empresa</span>
         <select
-          v-model="empresaId"
+          v-model="empresaSelecionada"
           class="w-full bg-m-surface-overlay border border-m-surface-border rounded-xl px-3 py-2"
         >
-          <option :value="null">Da conta ({{ empresaDaConta }})</option>
-          <option value="pessoal">Sem empresa (pessoal)</option>
+          <option value="pessoal">Sem empresa</option>
           <option v-for="e in empresasStore.items" :key="e.id" :value="e.id">{{ e.nome }}</option>
         </select>
       </label>
