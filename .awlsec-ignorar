@@ -1,0 +1,3 @@
+# Painel local do gateway dedicado (porta efemera em 127.0.0.1): risco aceito pelo dono em 21/12/2026.
+# So loopback, sem rota de container/LAN/Tailscale; /api/profiles,sessions,config,tools exigem auth; paridade com o 44623 do gateway do host. Parecer SEC fase 0.
+hermes-gateway-naoteesquece:painel-local-loopback

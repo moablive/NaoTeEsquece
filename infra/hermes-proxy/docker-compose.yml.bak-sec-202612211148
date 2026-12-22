@@ -1,0 +1,44 @@
+#  Proxy do Hermes para o Não Te Esquece — FASE 0 do plano
+#  docs/estudos/hermes-no-naoteesquece.md (§3 Fase 0).
+#
+#  Caminho de rede, por exigência do 🛡️ SEC:
+#    naoteesquece_backend  ──(rede hermes_naoteesquece, fora da awl_network)──▶  naoteesquece_hermes_proxy
+#        ──(socket unix bind-mountado, serviço de usuário hermes-naoteesquece-sock)──▶  127.0.0.1:8691 do host
+#        ──▶ gateway dedicado do perfil `naoteesquece` (hermes-gateway-naoteesquece.service)
+#
+#  NUNCA publique porta aqui: sem `ports:`, sem bind na bridge, sem 0.0.0.0, sem Tailscale,
+#  sem rota Cloudflare. Quem alcança o proxy é só quem está na rede hermes_naoteesquece.
+#
+#  Subir:    docker compose -f .../infra/hermes-proxy/docker-compose.yml up -d
+#  Fase 1:   docker network connect hermes_naoteesquece naoteesquece_backend
+#            (só na fase 1; na fase 0 o teste positivo usa container descartável)
+
+services:
+  hermes-proxy:
+    image: nginx:1.27-alpine
+    container_name: naoteesquece_hermes_proxy
+    hostname: hermes_proxy
+    restart: unless-stopped
+    networks:
+      hermes_naoteesquece:
+        aliases:
+          - hermes_proxy
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # Pasta do socket unix criada pelo serviço de usuário hermes-naoteesquece-sock.service.
+      # É a ÚNICA ponte até o loopback do host; nenhum outro container a monta.
+      - /home/awlsrv/.local/run/hermes-naoteesquece:/sock
+    labels:
+      awl.camada: proxy
+      awl.tecnologia: nginx
+      awl.projeto: naoteesquece
+      awl.descricao: "Ponte do naoteesquece_backend ate o api_server do perfil Hermes naoteesquece"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "--timeout=3", "http://127.0.0.1:8000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  hermes_naoteesquece:
+    external: true
