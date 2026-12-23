@@ -3,6 +3,9 @@ import { createPinia } from 'pinia';
 import App from './App.vue';
 import router from './router';
 import './styles/main.css';
+// Modo de tema "Vidro": CSS puro escopado em html.glass, depois do main.css de propósito
+// (entra após as utilities do Tailwind e não depende de ordem de @layer).
+import './styles/glass.css';
 
 import { setupApi } from './api-client';
 import { useAuthStore } from './stores/auth';

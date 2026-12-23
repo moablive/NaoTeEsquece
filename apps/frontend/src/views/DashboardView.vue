@@ -1,5 +1,6 @@
 <template>
-  <div class="bg-[var(--bg)] text-[var(--text)] flex flex-col h-[100dvh] max-h-[100dvh] overflow-hidden font-sans">
+  <!-- glass-canvas: no modo Vidro esta casca fica transparente para o gradiente do fundo aparecer. -->
+  <div class="glass-canvas bg-[var(--bg)] text-[var(--text)] flex flex-col h-[100dvh] max-h-[100dvh] overflow-hidden font-sans">
     <div class="flex flex-1 min-h-0 min-w-0">
 
     <!-- Backdrop da gaveta (mobile) -->
@@ -255,7 +256,7 @@
     <!-- Main Area (min-w-0/overflow-hidden: impede o conteúdo largo, ex. kanban,
          de esticar o flex além da viewport — o scroll fica interno) -->
     <main
-      class="flex-1 min-w-0 overflow-hidden flex flex-col bg-[var(--bg)] relative"
+      class="glass-window flex-1 min-w-0 overflow-hidden flex flex-col bg-[var(--bg)] relative"
       :class="viewMode === 'notes' || viewMode === 'mail' || viewMode === 'money' ? '' : 'p-4 sm:p-6 lg:p-10'"
     >
       <!-- Hamburger (mobile) -->

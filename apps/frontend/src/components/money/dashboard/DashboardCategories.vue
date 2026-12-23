@@ -31,7 +31,8 @@ const top = computed(() =>
 const showRadar = computed(() => top.value.length >= 3);
 
 const chartData = computed(() => {
-  const dark = theme.value === 'dark';
+  // Vidro também é escuro: comparar com 'dark' jogaria os gráficos na paleta clara.
+  const dark = theme.value !== 'light';
   return {
     labels: top.value.map(i => i.name),
     datasets: [
@@ -52,7 +53,7 @@ const chartData = computed(() => {
 });
 
 const chartOptions = computed(() => {
-  const dark = theme.value === 'dark';
+  const dark = theme.value !== 'light';
   const grid = dark ? 'rgba(255,255,255,0.08)' : 'rgba(17,17,19,0.08)';
   return {
     responsive: true,

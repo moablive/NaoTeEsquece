@@ -1,0 +1,383 @@
+/*
+ * Modo de tema "Vidro" (ThemeMode 'glass', classe `glass` no <html>).
+ *
+ * Escuro translúcido no estilo visionOS / liquid glass: o canvas é um gradiente fixo
+ * (camada em body::before) e as superfícies são vidro escuro com borda interna clara.
+ * TUDO aqui está escopado em `html.glass` — os modos 'dark' e 'light' não são tocados.
+ *
+ * Carregado por main.ts logo depois de main.css: CSS puro, sem @apply e sem @layer, para
+ * entrar depois das utilities do Tailwind e não depender de ordem de camada. Os seletores
+ * `html.glass …` (0,2,1) vencem tanto as utilities (0,1,0) quanto o `<style scoped>` dos
+ * componentes (`.kpi[data-v-x]` = 0,2,0) sem precisar de !important.
+ *
+ * Decisões medidas (parecer do 🎨 UI, contraste WCAG 2.x):
+ *  - vidro rgba(28,28,34,0.62): #fff = 14,46:1 sobre o nosso fundo e 4,77:1 até sobre branco;
+ *  - --muted sobe para #c7c7d1 (o #8e8e93 do escuro dá 3,31:1 no vidro e REPROVA em AA);
+ *  - cards de destaque são SÓLIDOS: os claros (céu/laranja) levam tinta escura, porque
+ *    #fff sobre #9cc7ff é 1,75:1.
+ *
+ * Desempenho (parecer do 💚 Vue + nota de main.css:57): backdrop-filter SÓ no chrome fixo
+ * (barra lateral, dock inferior, painel de modal). Card, item de lista, chip e badge usam
+ * cor translúcida sem filtro — borrar N vezes por frame é gargalo de pintura.
+ */
+
+html.glass {
+  color-scheme: dark;
+
+  /* ---- tokens do app (sobrescrevem o :root de main.css por especificidade) ---- */
+  --bg: rgba(255, 255, 255, 0.055);
+  --bg-side: rgba(22, 22, 28, 0.58);
+  --bg-card: rgba(28, 28, 34, 0.62);
+  --bg-hover: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-soft: rgba(255, 255, 255, 0.07);
+  --text: #ffffff;
+  --muted: #c7c7d1;
+  --muted2: #b8b8c2;
+
+  /* ---- tokens próprios do vidro ---- */
+  --glass-blur: 20px;
+  --glass-blur-sm: 12px;
+  --glass-saturate: 160%;
+  --glass-tint: rgba(28, 28, 34, 0.62);
+  --glass-tint-deep: rgba(16, 16, 20, 0.78);
+  --glass-inner: rgba(0, 0, 0, 0.25);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  --glass-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --glass-shadow-sm: 0 8px 24px -8px rgba(0, 0, 0, 0.55);
+  --radius-window: 28px;
+  --radius-card: 20px;
+  --radius-inner: 14px;
+
+  /* ---- cards de destaque: sólidos e saturados, o contraponto do vidro ---- */
+  --grad-magenta: linear-gradient(145deg, #9b1f8a 0%, #6d1a7a 100%);
+  --grad-green: linear-gradient(145deg, #27624a 0%, #1f4d3a 100%);
+  --grad-sky: linear-gradient(145deg, #9cc7ff 0%, #7fb3f5 100%);
+  --grad-orange: linear-gradient(145deg, #f0922b 0%, #d9731a 100%);
+  --on-grad-dark: #ffffff;
+  --on-grad-light: #141418;
+
+  /* ---- aba Dinheiro: só o que não vem de graça pelos --m-* de money.css ---- */
+  --m-shadow-card: var(--glass-highlight), var(--glass-shadow-sm);
+  --m-shadow-card-hover: var(--glass-highlight), var(--glass-shadow);
+  --m-shadow-modal: var(--glass-shadow);
+
+  background-color: #0b0b0f;
+}
+
+/* ---------- canvas: gradiente fixo atrás de tudo -------------------------- */
+/* position:fixed no pseudo-elemento (nunca background-attachment:fixed, que quebra no iOS)
+   e no body, que não recebe transform — dentro do wrapper do Dashboard um ancestral com
+   transform viraria containing block e levaria o fundo junto no scroll. */
+html.glass body {
+  background: transparent;
+}
+html.glass body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: #0b0b0f;
+  /* Teto de luminância L<=0.05 no ponto mais claro (medido com os 8 accents; o amarelo é o
+     pior caso) — é isso que sustenta o AA do vidro sem depender do papel de parede. */
+  background:
+    radial-gradient(85rem 58rem at 8% -12%, color-mix(in srgb, var(--accent) 26%, #07070a) 0%, transparent 62%),
+    radial-gradient(55rem 42rem at 96% 6%, color-mix(in srgb, #ff8a3d 14%, #07070a) 0%, transparent 58%),
+    radial-gradient(70rem 50rem at 100% 112%, color-mix(in srgb, var(--accent) 18%, #07070a) 0%, transparent 56%),
+    #0b0b0f;
+}
+
+/* Cascas de tela inteira: transparentes, senão o gradiente não aparece. */
+html.glass .glass-canvas,
+html.glass .notas-root,
+html.glass .money-root,
+html.glass .notas-root main,
+html.glass .money-root main {
+  background: transparent;
+}
+
+/* A "janela": o painel grande de conteúdo, cinza-grafite translúcido sobre o gradiente.
+   SEM backdrop-filter de propósito — ela é ancestral de elementos `fixed` (modais, menu
+   "Mais", FAB) e o filtro viraria containing block deles, tirando-os do lugar; além disso
+   um blur de tela inteira por frame é o item mais caro da pintura. */
+html.glass .glass-window {
+  background: rgba(60, 60, 68, 0.38);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-window);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  margin: 10px 10px 0;
+  overflow: hidden;
+}
+@media (max-width: 767px) {
+  html.glass .glass-window {
+    margin: 6px 6px 0;
+    border-radius: 22px;
+  }
+}
+
+/* ---------- chrome com vidro de verdade (os únicos com backdrop-filter) ---- */
+html.glass aside[class*='bg-[var(--bg-side)]'],
+html.glass nav[class*='bg-[var(--bg-side)]'],
+html.glass .glass-dock {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border-color: var(--glass-border) !important;
+  box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
+  isolation: isolate;
+}
+
+/* Barra lateral do Todo em pílula flutuante (só margem e raio: nada de layout novo). */
+html.glass aside[class*='bg-[var(--bg-side)]'] {
+  margin: 10px 0 10px 10px;
+  border-radius: var(--radius-window);
+  border-right-width: 0 !important;
+  overflow: hidden;
+}
+
+/* Dock inferior: no celular a barra de módulos, no desktop a BarraPerfil. */
+html.glass nav[class*='bg-[var(--bg-side)]'] {
+  margin: 0 10px 10px;
+  border-radius: 22px;
+  border-top-width: 0 !important;
+}
+html.glass nav[aria-label='Módulos'] {
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+html.glass nav[aria-label='Perfil'] {
+  padding-bottom: max(2px, env(safe-area-inset-bottom));
+}
+
+/* Menu lateral da aba Dinheiro: mesma pílula, sem filtro (vive dentro de um scroller). */
+html.glass .money-root > aside {
+  margin: 10px 0 10px 10px;
+  border-radius: var(--radius-window);
+  border-right-width: 0 !important;
+  background: var(--glass-tint);
+  box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
+  overflow: hidden;
+}
+
+/* ---------- superfícies de vidro (tinta translúcida, sem filtro) ---------- */
+/* .card e .modal-panel usam surface-* (HEX FIXO no tailwind.config.ts) e NÃO seguem os
+   tokens do tema — por isso precisam de sobrescrita explícita aqui. */
+html.glass .card {
+  background: var(--glass-tint);
+  border-color: var(--glass-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
+}
+html.glass .mny-card {
+  background: var(--glass-tint);
+  border-color: var(--glass-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
+}
+html.glass .skeleton,
+html.glass .mny-skeleton {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Modal: tinta mais funda + o único blur de painel. Existe um por vez. */
+html.glass .modal-panel,
+html.glass .mny-modal-panel,
+html.glass .fixed.inset-0 > [class*='bg-[var(--bg-card)]'] {
+  background: var(--glass-tint-deep) !important;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-window);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+/* Folha de baixo no celular mantém os cantos retos embaixo. */
+html.glass .modal-panel,
+html.glass .mny-modal-panel {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+@media (min-width: 640px) {
+  html.glass .modal-panel,
+  html.glass .mny-modal-panel {
+    border-bottom-left-radius: var(--radius-window);
+    border-bottom-right-radius: var(--radius-window);
+  }
+}
+
+/* Cápsula de busca / seletor de módulos do topo: pílula clara de vidro. */
+html.glass .rounded-full[class*='bg-[var(--bg-hover)]'] {
+  border-color: var(--glass-border) !important;
+  box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
+}
+
+/* Cartões de crédito e blocos internos do financeiro: vidro mais escuro, sem filtro. */
+html.glass .mny-card [class*='bg-m-surface-base'],
+html.glass .mny-card [class*='bg-m-surface-overlay'] {
+  background: var(--glass-inner);
+}
+
+/* ---------- cards de destaque da aba Dinheiro (KPIs) --------------------- */
+/* Sólidos, saturados e SEM backdrop-filter: é o contraste que o reel usa contra o vidro. */
+html.glass .kpi {
+  border-radius: var(--radius-card);
+  border-color: var(--glass-border);
+}
+html.glass .kpi:nth-child(1) {
+  background: var(--grad-magenta);
+  border-color: transparent;
+  color: var(--on-grad-dark);
+}
+html.glass .kpi:nth-child(2) {
+  background: var(--grad-sky);
+  border-color: transparent;
+  color: var(--on-grad-light);
+}
+html.glass .kpi:nth-child(3) {
+  background: var(--grad-green);
+  border-color: transparent;
+  color: var(--on-grad-dark);
+}
+html.glass .kpi:nth-child(4) {
+  background: var(--grad-orange);
+  border-color: transparent;
+  color: var(--on-grad-light);
+}
+
+/* Tinta clara (cards magenta e verde) */
+html.glass .kpi:nth-child(1) .kpi-value,
+html.glass .kpi:nth-child(3) .kpi-value {
+  color: var(--on-grad-dark);
+}
+html.glass .kpi:nth-child(1) .kpi-label,
+html.glass .kpi:nth-child(3) .kpi-label,
+html.glass .kpi:nth-child(1) [class*='text-m-muted'],
+html.glass .kpi:nth-child(3) [class*='text-m-muted'] {
+  color: rgba(255, 255, 255, 0.86);
+}
+html.glass .kpi:nth-child(1) .kpi-icon,
+html.glass .kpi:nth-child(3) .kpi-icon {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+html.glass .kpi:nth-child(1) .mny-chip,
+html.glass .kpi:nth-child(3) .mny-chip {
+  background: rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+}
+/* `div[...]`: as barrinhas são div e os chips são span — sem o qualificador estas
+   regras empatavam em especificidade com a do .mny-chip e, por virem depois, venciam. */
+html.glass .kpi:nth-child(1) div[class*='bg-m-surface-overlay'],
+html.glass .kpi:nth-child(3) div[class*='bg-m-surface-overlay'] {
+  background: rgba(0, 0, 0, 0.3);
+}
+html.glass .kpi:nth-child(1) div[class*='bg-m-income'],
+html.glass .kpi:nth-child(1) div[class*='bg-m-expense'],
+html.glass .kpi:nth-child(3) div[class*='bg-m-income'],
+html.glass .kpi:nth-child(3) div[class*='bg-m-expense'] {
+  background: rgba(255, 255, 255, 0.88);
+}
+html.glass .kpi:nth-child(1) [class*='text-m-income'],
+html.glass .kpi:nth-child(1) [class*='text-m-expense'],
+html.glass .kpi:nth-child(3) [class*='text-m-income'],
+html.glass .kpi:nth-child(3) [class*='text-m-expense'] {
+  color: #ffffff;
+}
+/* Depois das barrinhas de propósito: chip sempre ganha do fundo genérico. */
+html.glass .kpi:nth-child(1) span.mny-chip,
+html.glass .kpi:nth-child(3) span.mny-chip {
+  background: rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+}
+html.glass .kpi:nth-child(2) span.mny-chip,
+html.glass .kpi:nth-child(4) span.mny-chip {
+  background: rgba(20, 20, 24, 0.86);
+  color: #ffffff;
+}
+
+/* Tinta escura (cards céu e laranja): #fff sobre eles daria 1,75:1 e 2,37:1 */
+html.glass .kpi:nth-child(2) .kpi-value,
+html.glass .kpi:nth-child(4) .kpi-value {
+  color: var(--on-grad-light);
+}
+html.glass .kpi:nth-child(2) .kpi-label,
+html.glass .kpi:nth-child(4) .kpi-label,
+html.glass .kpi:nth-child(2) [class*='text-m-muted'],
+html.glass .kpi:nth-child(4) [class*='text-m-muted'] {
+  color: rgba(20, 20, 24, 0.78);
+}
+html.glass .kpi:nth-child(2) .kpi-icon,
+html.glass .kpi:nth-child(4) .kpi-icon {
+  background: rgba(20, 20, 24, 0.14);
+  color: var(--on-grad-light);
+}
+html.glass .kpi:nth-child(2) .mny-chip,
+html.glass .kpi:nth-child(4) .mny-chip {
+  background: rgba(20, 20, 24, 0.86);
+  color: #ffffff;
+}
+html.glass .kpi:nth-child(2) div[class*='bg-m-surface-overlay'],
+html.glass .kpi:nth-child(4) div[class*='bg-m-surface-overlay'] {
+  background: rgba(20, 20, 24, 0.18);
+}
+html.glass .kpi:nth-child(2) div[class*='bg-m-income'],
+html.glass .kpi:nth-child(2) div[class*='bg-m-expense'],
+html.glass .kpi:nth-child(4) div[class*='bg-m-income'],
+html.glass .kpi:nth-child(4) div[class*='bg-m-expense'] {
+  background: rgba(20, 20, 24, 0.8);
+}
+html.glass .kpi:nth-child(2) [class*='text-m-income'],
+html.glass .kpi:nth-child(2) [class*='text-m-expense'],
+html.glass .kpi:nth-child(4) [class*='text-m-income'],
+html.glass .kpi:nth-child(4) [class*='text-m-expense'] {
+  color: var(--on-grad-light);
+}
+
+/* ---------- celular: blur mais barato e menos camadas ------------------- */
+@media (max-width: 767px) {
+  html.glass {
+    --glass-blur: var(--glass-blur-sm);
+  }
+  /* A barra lateral vira gaveta de tela inteira; sem margem ela encosta nas bordas. */
+  html.glass aside[class*='bg-[var(--bg-side)]'] {
+    margin: 0;
+    border-radius: 0 var(--radius-window) var(--radius-window) 0;
+  }
+}
+
+/* ---------- fallbacks obrigatórios: nos três o contraste SOBE ----------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.glass {
+    --bg-side: rgba(20, 20, 25, 0.94);
+    --bg-card: rgba(24, 24, 28, 0.94);
+    --glass-tint: rgba(24, 24, 28, 0.94);
+    --glass-tint-deep: rgba(16, 16, 20, 0.97);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.glass {
+    --bg: #17171c;
+    --bg-side: #15151a;
+    --bg-card: #1b1b21;
+    --glass-tint: #1b1b21;
+    --glass-tint-deep: #121216;
+  }
+  html.glass body::before {
+    background: #0e0e12;
+  }
+  html.glass aside[class*='bg-[var(--bg-side)]'],
+  html.glass nav[class*='bg-[var(--bg-side)]'],
+  html.glass .glass-dock,
+  html.glass .modal-panel,
+  html.glass .mny-modal-panel,
+  html.glass .fixed.inset-0 > [class*='bg-[var(--bg-card)]'] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.glass * {
+    transition-property: color, background-color, border-color, opacity;
+  }
+}

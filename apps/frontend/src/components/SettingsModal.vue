@@ -422,7 +422,7 @@
 
           <!-- Modo -->
           <h3 class="text-[11px] font-bold text-[var(--muted)] uppercase tracking-wider mb-2">Tema</h3>
-          <div class="grid grid-cols-2 gap-2 mb-5">
+          <div class="grid grid-cols-3 gap-2 mb-5">
             <button
               @click="theme.setMode('dark')"
               class="flex items-center justify-center gap-2 py-3 rounded-xl border text-[13px] font-semibold transition-colors"
@@ -436,6 +436,14 @@
               :class="theme.mode.value === 'light' ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]' : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]'"
             >
               <SunIcon class="w-4 h-4" /> Claro
+            </button>
+            <!-- Vidro: escuro translúcido (visionOS). Só a aparência muda; nada de layout. -->
+            <button
+              @click="theme.setMode('glass')"
+              class="flex items-center justify-center gap-2 py-3 rounded-xl border text-[13px] font-semibold transition-colors"
+              :class="theme.mode.value === 'glass' ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]' : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]'"
+            >
+              <SparklesIcon class="w-4 h-4" /> Vidro
             </button>
           </div>
 
@@ -524,6 +532,7 @@ import {
   ShieldCheckIcon,
   MoonIcon,
   SunIcon,
+  SparklesIcon,
   PlusIcon,
   ArrowPathIcon,
   TrashIcon,

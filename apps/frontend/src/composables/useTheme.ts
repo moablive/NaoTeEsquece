@@ -1,6 +1,12 @@
 import { ref } from 'vue';
 
-export type ThemeMode = 'dark' | 'light';
+/**
+ * Modos de tema. 'glass' (Vidro) é o terceiro modo, escuro translúcido
+ * (visionOS / liquid glass); 'dark' e 'light' seguem como sempre foram.
+ */
+export type ThemeMode = 'dark' | 'light' | 'glass';
+
+export const themeModes: readonly ThemeMode[] = ['dark', 'light', 'glass'];
 
 const MODE_KEY = 'theme-mode';
 const ACCENT_KEY = 'theme-accent';
@@ -17,7 +23,13 @@ export const accentPresets = [
   '#64d2ff', // ciano
 ];
 
-const mode = ref<ThemeMode>((localStorage.getItem(MODE_KEY) as ThemeMode) || 'dark');
+/** Valor desconhecido no armazenamento (ou tema removido) volta para o escuro. */
+function lerModo(): ThemeMode {
+  const bruto = localStorage.getItem(MODE_KEY);
+  return bruto && (themeModes as readonly string[]).includes(bruto) ? (bruto as ThemeMode) : 'dark';
+}
+
+const mode = ref<ThemeMode>(lerModo());
 const accent = ref<string>(localStorage.getItem(ACCENT_KEY) || DEFAULT_ACCENT);
 
 function lighten(hex: string, amount: number): string {
@@ -41,7 +53,9 @@ function hexToRgba(hex: string, alpha: number): string {
 
 function apply() {
   const root = document.documentElement;
+  // Exclusão mútua: um html.light.glass acidental daria texto branco sobre card branco.
   root.classList.toggle('light', mode.value === 'light');
+  root.classList.toggle('glass', mode.value === 'glass');
   root.style.setProperty('--accent', accent.value);
   root.style.setProperty('--accent-hover', lighten(accent.value, 0.15));
   root.style.setProperty('--accent-soft', hexToRgba(accent.value, 0.2));
