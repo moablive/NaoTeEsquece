@@ -104,17 +104,11 @@ html.glass .money-root main {
    um blur de tela inteira por frame é o item mais caro da pintura. */
 html.glass .glass-window {
   background: rgba(60, 60, 68, 0.38);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-window);
-  box-shadow: var(--glass-highlight), var(--glass-shadow);
-  margin: 10px 10px 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: var(--glass-highlight);
+  margin: 0;
   overflow: hidden;
-}
-@media (max-width: 767px) {
-  html.glass .glass-window {
-    margin: 6px 6px 0;
-    border-radius: 22px;
-  }
 }
 
 /* ---------- chrome com vidro de verdade (os únicos com backdrop-filter) ---- */
@@ -128,19 +122,19 @@ html.glass .glass-dock {
   isolation: isolate;
 }
 
-/* Barra lateral do Todo em pílula flutuante (só margem e raio: nada de layout novo). */
+/* Barra lateral do Todo colada nas bordas, sem pílula flutuante. */
 html.glass aside[class*='bg-[var(--bg-side)]'] {
-  margin: 10px 0 10px 10px;
-  border-radius: var(--radius-window);
-  border-right-width: 0 !important;
+  margin: 0;
+  border-radius: 0;
+  border-right-width: 1px !important;
   overflow: hidden;
 }
 
 /* Dock inferior: no celular a barra de módulos, no desktop a BarraPerfil. */
 html.glass nav[class*='bg-[var(--bg-side)]'] {
-  margin: 0 10px 10px;
-  border-radius: 22px;
-  border-top-width: 0 !important;
+  margin: 0;
+  border-radius: 0;
+  border-top-width: 1px !important;
 }
 html.glass nav[aria-label='Módulos'] {
   padding-bottom: max(6px, env(safe-area-inset-bottom));
@@ -151,9 +145,9 @@ html.glass nav[aria-label='Perfil'] {
 
 /* Menu lateral da aba Dinheiro: mesma pílula, sem filtro (vive dentro de um scroller). */
 html.glass .money-root > aside {
-  margin: 10px 0 10px 10px;
-  border-radius: var(--radius-window);
-  border-right-width: 0 !important;
+  margin: 0;
+  border-radius: 0;
+  border-right-width: 1px !important;
   background: var(--glass-tint);
   box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
   overflow: hidden;
@@ -340,7 +334,7 @@ html.glass .kpi:nth-child(4) [class*='text-m-expense'] {
   /* A barra lateral vira gaveta de tela inteira; sem margem ela encosta nas bordas. */
   html.glass aside[class*='bg-[var(--bg-side)]'] {
     margin: 0;
-    border-radius: 0 var(--radius-window) var(--radius-window) 0;
+    border-radius: 0;
   }
 }
 

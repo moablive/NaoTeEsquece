@@ -105,6 +105,6 @@ depender de papel de parede.
 | Classe | Onde | Efeito em `html.glass` |
 |---|---|---|
 | `glass-canvas` | casca de tela inteira (raiz do Dashboard) | fundo transparente, o gradiente aparece |
-| `glass-window` | `<main>` do Dashboard | painel grafite translúcido, cantos de 28 px, sombra |
+| `glass-window` | `<main>` do Dashboard | painel grafite translúcido, de borda a borda (sem margem nem cantos arredondados) |
 
 Fora do modo Vidro as duas não têm nenhum estilo — são inertes nos modos Escuro e Claro.
