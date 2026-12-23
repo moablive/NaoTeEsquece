@@ -317,6 +317,35 @@ impl Db {
         Ok(())
     }
 
+    /// Regra `ignore` para o e-mail do remetente (a triagem do backend já a respeita) e dá por lidos
+    /// e como ruído os que dele já estão guardados. Devolve o e-mail do remetente.
+    pub async fn marcar_remetente_como_spam(&self, user_id: &str, id: &str) -> Result<Option<String>> {
+        let from: Option<String> = sqlx::query_scalar("SELECT from_email FROM mail_messages WHERE id = $1 AND user_id = $2")
+            .bind(id)
+            .bind(user_id)
+            .fetch_optional(&self.pool)
+            .await?;
+        let Some(from) = from.map(|f| f.trim().to_lowercase()).filter(|f| !f.is_empty()) else { return Ok(None) };
+        sqlx::query(
+            "INSERT INTO mail_rules (id, user_id, kind, match_type, pattern) VALUES ($1,$2,'ignore','email',$3) \
+             ON CONFLICT (user_id, kind, match_type, pattern) DO NOTHING",
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(user_id)
+        .bind(&from)
+        .execute(&self.pool)
+        .await?;
+        sqlx::query(
+            "UPDATE mail_messages SET is_read = true, category = 'noise' \
+              WHERE user_id = $1 AND lower(from_email) = $2",
+        )
+        .bind(user_id)
+        .bind(&from)
+        .execute(&self.pool)
+        .await?;
+        Ok(Some(from))
+    }
+
     pub async fn total_de_emails_novos(&self, user_id: &str) -> Result<i64> {
         Ok(sqlx::query_scalar(
             "SELECT COUNT(*) FROM mail_messages m \

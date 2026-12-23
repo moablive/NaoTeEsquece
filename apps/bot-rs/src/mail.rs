@@ -37,6 +37,8 @@ pub enum Acao {
     Ignorar,
     /// Botão "Exibir e-mail": mostra o e-mail inteiro no chat.
     Ver,
+    /// Botão "Marcar como spam": ignora o remetente daqui em diante (regra `ignore`).
+    Spam,
 }
 
 impl Acao {
@@ -45,6 +47,7 @@ impl Acao {
             Acao::Aprovar => "approve",
             Acao::Ignorar => "dismiss",
             Acao::Ver => "view",
+            Acao::Spam => "spam",
         }
     }
 }
@@ -54,6 +57,7 @@ pub fn callback_data(acao: Acao, id: &str) -> String {
         Acao::Aprovar => 'a',
         Acao::Ignorar => 'd',
         Acao::Ver => 'v',
+        Acao::Spam => 's',
     };
     format!("{PREFIXO_CALLBACK}{letra}:{id}")
 }
@@ -71,6 +75,7 @@ pub fn ler_callback(data: &str) -> Option<(Acao, &str)> {
         "a" => Acao::Aprovar,
         "d" => Acao::Ignorar,
         "v" => Acao::Ver,
+        "s" => Acao::Spam,
         _ => return None,
     };
     id_valido(id).then_some((acao, id))
@@ -147,7 +152,7 @@ pub fn texto_confirmado(acao: Acao, titulo_da_tarefa: Option<&str>) -> String {
         (Acao::Aprovar, Some(t)) => format!("✅ Tarefa criada: <b>{}</b>", esc_html(&cortar(t, LIMITE_TITULO))),
         (Acao::Aprovar, None) => "✅ Tarefa criada.".to_string(),
         (Acao::Ignorar, _) => "🚫 Proposta ignorada.".to_string(),
-        (Acao::Ver, _) => String::new(),
+        (Acao::Ver | Acao::Spam, _) => String::new(),
     }
 }
 
@@ -266,13 +271,14 @@ fn botao_link(texto: &str, url: &str) -> Option<InlineKeyboardButton> {
     matches!(u.scheme(), "http" | "https").then(|| InlineKeyboardButton::url(texto, u))
 }
 
-fn teclado_do_email(e: &EmailCompleto) -> InlineKeyboardMarkup {
+fn teclado_do_email(e: &EmailCompleto, id: &str) -> InlineKeyboardMarkup {
     let mut linha = Vec::new();
     linha.extend(botao_link("🌐 Abrir no app", URL_APP));
     if let Some(u) = e.unsubscribe_url.as_deref() {
         linha.extend(botao_link("🚫 Cancelar inscrição", u));
     }
-    InlineKeyboardMarkup::new(vec![linha])
+    let spam = InlineKeyboardButton::callback("🗑 Marcar como spam", callback_data(Acao::Spam, id));
+    InlineKeyboardMarkup::new(vec![linha, vec![spam]])
 }
 
 /// Botão "Exibir e-mail": manda o e-mail inteiro em mensagem nova e marca como lido (só no app).
@@ -280,7 +286,7 @@ async fn exibir(app: &App, chat: ChatId, tg: i64, id: &str) -> Result<()> {
     let Some(user_id) = app.user_id(tg).await? else { return Ok(()) };
     match app.db.email_para_exibir(&user_id, id).await {
         Ok(Some(e)) => {
-            app.longo(chat, &texto_do_email(&e), Some(teclado_do_email(&e).into())).await?;
+            app.longo(chat, &texto_do_email(&e), Some(teclado_do_email(&e, id).into())).await?;
             if let Err(err) = app.db.marcar_email_lido(&user_id, id).await {
                 tracing::warn!("[mail] não consegui marcar {id} como lido: {err:#}");
             }
@@ -294,6 +300,24 @@ async fn exibir(app: &App, chat: ChatId, tg: i64, id: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Botão "Marcar como spam": cria a regra `ignore` do remetente (os próximos e-mails dele entram
+/// como ruído, sem IA nem aviso) e dá por lidos os que já estão no app. Troca a mensagem pelo resultado.
+async fn marcar_spam(app: &App, chat: ChatId, msg: MessageId, tg: i64, id: &str) -> Result<()> {
+    let Some(user_id) = app.user_id(tg).await? else { return Ok(()) };
+    match app.db.marcar_remetente_como_spam(&user_id, id).await {
+        Ok(Some(remetente)) => app.editar_html(chat, msg, &texto_spam(&remetente)).await,
+        Ok(None) => app.plain(chat, "📭 Não encontrei esse e-mail (pode ter sido removido).").await.map(|_| ()),
+        Err(err) => {
+            tracing::error!("[mail] erro ao marcar {id} como spam: {err:#}");
+            app.plain(chat, "⚠️ Não consegui marcar como spam agora. Tente de novo em instantes.").await.map(|_| ())
+        }
+    }
+}
+
+pub fn texto_spam(remetente: &str) -> String {
+    format!("🗑 <b>{}</b> marcado como spam. Não vou mais avisar e-mails dele.", esc_html(remetente))
 }
 
 fn texto_do_aviso(e: &EmailParaAvisar) -> String {
@@ -346,7 +370,10 @@ pub async fn avisar_novos(app: &App) -> Result<()> {
 async fn enviar_avisos(app: &App, chat: ChatId, lista: &[EmailParaAvisar]) -> Result<()> {
     if lista.len() <= MAX_AVISOS_SOLTOS {
         for e in lista {
-            let teclado = inline(vec![vec![("👁 Exibir e-mail", callback_data(Acao::Ver, &e.id))]]);
+            let teclado = inline(vec![vec![
+                ("👁 Exibir e-mail", callback_data(Acao::Ver, &e.id)),
+                ("🗑 Spam", callback_data(Acao::Spam, &e.id)),
+            ]]);
             app.html_inline(chat, &texto_do_aviso(e), teclado).await?;
         }
         return Ok(());
@@ -475,6 +502,9 @@ pub async fn clique(app: &App, chat: ChatId, msg: MessageId, tg: i64, acao: Acao
     if acao == Acao::Ver {
         return exibir(app, chat, tg, id).await;
     }
+    if acao == Acao::Spam {
+        return marcar_spam(app, chat, msg, tg, id).await;
+    }
     match crate::api::decidir_proposta_de_email(&app.http, &app.cfg, &tg.to_string(), id, acao.rota()).await {
         Ok(titulo) => app.editar_html(chat, msg, &texto_confirmado(acao, titulo.as_deref())).await,
         Err(e) => {
@@ -573,11 +603,11 @@ mod testes {
         e.body_text.clear();
         assert!(texto_do_email(&e).contains("sem texto"));
         // mailto: não vira botão de link (o Telegram só aceita http/https); https vira.
-        assert_eq!(teclado_do_email(&e).inline_keyboard[0].len(), 1);
+        assert_eq!(teclado_do_email(&e, UUID).inline_keyboard[0].len(), 1);
         e.unsubscribe_url = Some("https://loja.com/sair".into());
-        assert_eq!(teclado_do_email(&e).inline_keyboard[0].len(), 2);
+        assert_eq!(teclado_do_email(&e, UUID).inline_keyboard[0].len(), 2);
         e.unsubscribe_url = Some("javascript:alert(1)".into());
-        assert_eq!(teclado_do_email(&e).inline_keyboard[0].len(), 1);
+        assert_eq!(teclado_do_email(&e, UUID).inline_keyboard[0].len(), 1);
     }
 
     #[test]
@@ -660,6 +690,14 @@ mod testes {
         assert_eq!(texto_confirmado(Acao::Aprovar, Some("a<b")), "✅ Tarefa criada: <b>a&lt;b</b>");
         assert_eq!(texto_confirmado(Acao::Aprovar, None), "✅ Tarefa criada.");
         assert_eq!(texto_confirmado(Acao::Ignorar, Some("x")), "🚫 Proposta ignorada.");
+    }
+
+    #[test]
+    fn callback_de_spam_vai_e_volta() {
+        let s = callback_data(Acao::Spam, UUID);
+        assert!(s.len() <= 64);
+        assert_eq!(ler_callback(&s), Some((Acao::Spam, UUID)));
+        assert_eq!(texto_spam("a<b@x.com"), "🗑 <b>a&lt;b@x.com</b> marcado como spam. Não vou mais avisar e-mails dele.");
     }
 
     #[test]
