@@ -3,11 +3,13 @@ import { reactive } from 'vue';
 /**
  * Cache offline dos dados de leitura (IndexedDB), por conta.
  *
- * Só entram os módulos Todo e Notas (tarefas, lembretes, notas, calendário e
- * preferências). E-mail e Money ficam de fora de propósito: são dados
- * sensíveis e vêm de provedores externos. O cache vale para GET: com a rede
+ * Entram Todo e Notas (tarefas, lembretes, notas, calendário e preferências) em
+ * qualquer lugar e, no app instalado (desktop, Android ou PWA), também o Money
+ * (23/12/2026, pedido do dono: o app guarda os dados no aparelho como o da Sul
+ * Alimentos). Dado financeiro nunca fica numa aba comum do navegador. E-mail
+ * tem banco próprio (lib/sync). O cache vale para GET: com a rede
  * fora, `request()` devolve a última resposta salva; escrita offline falha com
- * mensagem clara (a fila de edição offline é uma etapa à parte).
+ * mensagem clara (a fila de edição offline é só das rotas do lib/sync).
  *
  * O escopo é o e-mail do JWT: outra conta no mesmo aparelho nunca lê o cache
  * da anterior, e o logout apaga tudo.
@@ -32,6 +34,30 @@ const PREFIXOS_OFFLINE = [
   '/users/me/settings',
 ];
 
+/** Money: só no app instalado. Cada prefixo é uma rota GET que a tela do Dinheiro usa. */
+const PREFIXOS_MONEY = [
+  '/accounts',
+  '/categories',
+  '/dashboard',
+  '/empresas',
+  '/investments',
+  '/loans',
+  '/subscriptions',
+  '/transactions',
+  '/voice-entries',
+  '/integrations/moneyapp',
+];
+
+/** O sistema está instalado aqui (app do computador ou PWA na tela de início), e não numa aba do navegador? */
+export function appInstalado(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    '__TAURI_INTERNALS__' in window ||
+    window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
 export interface RespostaSalva {
   chave: string;
   escopo: string;
@@ -50,8 +76,9 @@ export const estadoOffline = reactive({
 });
 
 export const cacheavel = (caminho: string): boolean => {
-  const base = caminho.split('?')[0];
-  return PREFIXOS_OFFLINE.some((p) => base === p || base.startsWith(`${p}/`));
+  const base = caminho.split('?')[0] ?? '';
+  const casa = (p: string): boolean => base === p || base.startsWith(`${p}/`);
+  return PREFIXOS_OFFLINE.some(casa) || (appInstalado() && PREFIXOS_MONEY.some(casa));
 };
 
 let escopoAtual: () => string | null = () => null;
