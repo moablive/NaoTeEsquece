@@ -26,8 +26,12 @@ import { ref, onMounted, onUnmounted } from 'vue';
 const base = import.meta.env.VITE_API_BASE_URL || '';
 const HEALTH_URL = base ? `${base.replace(/\/api\/?$/, '')}/health` : '/health';
 
-/** De quanto em quanto tempo perguntar, com a aba aberta e visível. */
-const INTERVALO_MS = 5 * 60 * 1000;
+/**
+ * De quanto em quanto tempo perguntar. Sem exigir aba visível: o app instalado (Tauri) vive escondido na
+ * bandeja e o WKWebView não dispara `visibilitychange` ao reabrir a janela, então esperar visibilidade
+ * deixava o aviso de versão nova nunca chegar. É um GET minúsculo sem corpo pesado.
+ */
+const INTERVALO_MS = 2 * 60 * 1000;
 
 /** Piso entre duas checagens — segura o vai-e-volta de foco no celular. */
 const INTERVALO_MINIMO_MS = 60 * 1000;
@@ -93,7 +97,6 @@ export function useVersionCheck() {
   async function checar() {
     // Achou uma vez, achou: o banner já está na tela, parar de perguntar.
     if (versaoNova.value) return;
-    if (document.visibilityState !== 'visible') return;
 
     const agora = Date.now();
     if (agora - ultimaChecagem < INTERVALO_MINIMO_MS) return;
@@ -124,13 +127,17 @@ export function useVersionCheck() {
   // Voltar para o app é o momento mais provável de ter deploy novo esperando —
   // e é aí que o celular reativa a aba congelada.
   function aoVoltar() {
-    if (document.visibilityState === 'visible') void checar();
+    void checar();
   }
+
+  // Janela do app desktop reaberta, aba reativada, rede de volta: cada um é um bom momento para perguntar.
+  const EVENTOS_JANELA = ['focus', 'pageshow', 'online'] as const;
 
   function parar() {
     if (timer) clearInterval(timer);
     timer = undefined;
     document.removeEventListener('visibilitychange', aoVoltar);
+    EVENTOS_JANELA.forEach((e) => window.removeEventListener(e, aoVoltar));
   }
 
   /**
@@ -154,6 +161,7 @@ export function useVersionCheck() {
     void checar();
     timer = setInterval(() => void checar(), INTERVALO_MS);
     document.addEventListener('visibilitychange', aoVoltar);
+    EVENTOS_JANELA.forEach((e) => window.addEventListener(e, aoVoltar));
   });
 
   onUnmounted(parar);

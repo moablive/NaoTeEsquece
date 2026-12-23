@@ -4,8 +4,8 @@ import { ArrowPathIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { useVersionCheck } from '@/composables/useVersionCheck';
 
 // Pop-up de versão nova (21/12/2026, pedido do dono): aparece quando o deploy no ar é diferente do que esta aba
-// carregou. Atualizar recarrega na hora; "Depois" some até a próxima carga do app. O botão Reload/Atualizar das
-// Configurações continua valendo para quem fechar o aviso.
+// carregou. Atualizar recarrega na hora; "Depois" some até a próxima carga do app. Não existe mais botão
+// Reload (23/12/2026): o aviso é o único caminho de atualização; "Depois" o esconde até a próxima carga do app.
 const { versaoNova, atualizar } = useVersionCheck();
 const dispensado = ref(false);
 const atualizando = ref(false);

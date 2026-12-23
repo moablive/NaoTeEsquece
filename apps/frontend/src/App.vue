@@ -6,7 +6,7 @@
   <ConfirmDialog />
 
   <!-- Fora do router-view de proposito: sobrevivem a troca de rota. -->
-  <!-- No dashboard o par Reload/versão mora dentro da barra inferior (BarraPerfil). -->
+  <!-- No dashboard a versão mora dentro da barra inferior (BarraPerfil). -->
   <VersionBadge v-if="route.name !== 'dashboard' && !paginaPublica" />
   <!-- Oferta de instalar o PWA — no topo, para não disputar o rodapé com o
        aviso de versão quando os dois caírem na mesma carga. -->
@@ -29,7 +29,7 @@ import VersionBadge from '@/components/VersionBadge.vue';
 import AvisoVersaoNova from '@/components/AvisoVersaoNova.vue';
 
 const route = useRoute();
-// Página de venda (/assine...): quem baixa o instalador não precisa do Reload/versão nem da oferta de instalar o PWA.
+// Página de venda (/assine...): quem baixa o instalador não precisa da versão nem da oferta de instalar o PWA.
 const paginaPublica = computed(() => String(route.name ?? '').startsWith('assine'));
 
 // Initialize auth state

@@ -93,11 +93,11 @@ async function save() {
       <!-- Foto de perfil: salva na hora, sem depender do "Salvar Alterações" lá embaixo. -->
       <FotoPerfilCard />
 
-      <!-- Versão do app: o botão vira "Atualizar" quando há deploy novo no ar. -->
+      <!-- Versão do app; a atualização chega pelo aviso de versão nova. -->
       <div class="mb-6 flex items-center justify-between gap-4">
         <div>
           <p class="text-m-fg font-medium">Versão do app</p>
-          <p class="text-sm text-m-muted mt-1">O botão vira "Atualizar" quando há uma versão nova no ar; "Reload" recarrega a atual.</p>
+          <p class="text-sm text-m-muted mt-1">Quando houver uma versão nova no ar, o app avisa com um pop-up para atualizar.</p>
         </div>
         <VersionBadge embutido />
       </div>
