@@ -361,7 +361,7 @@ async fn enviar_avisos(app: &App, chat: ChatId, lista: &[EmailParaAvisar]) -> Re
         );
     }
     if lista.len() > 8 {
-        t += &format!("\n\n<i>Mostrando os 8 mais recentes; o resto está em 📬 Novos E-mails.</i>");
+        t += "\n\n<i>Mostrando os 8 mais recentes; o resto está em 📬 Novos E-mails.</i>";
     }
     let rotulos: Vec<(String, String)> = lista
         .iter()

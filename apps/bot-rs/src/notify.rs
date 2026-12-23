@@ -203,6 +203,9 @@ async fn rodada(app: &App) -> Result<()> {
     if let Err(e) = crate::mail::avisar_novos(app).await {
         tracing::error!("Erro no aviso de e-mails novos: {e:#}");
     }
+    if let Err(e) = crate::mail_money::avisar(app).await {
+        tracing::error!("Erro no aviso de movimentação financeira por e-mail: {e:#}");
+    }
     let usuarios = app.db.all_bot_users().await?;
     for u in usuarios {
         if let Err(e) = processar(app, &u).await {

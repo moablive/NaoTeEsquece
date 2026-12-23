@@ -74,6 +74,31 @@ pub struct DestinoResumoMail {
     pub last_digest_on: Option<NaiveDate>,
 }
 
+/// Proposta de lançamento financeiro vinda de e-mail, para avisar na hora.
+#[derive(Debug, Clone)]
+pub struct PropostaDinheiro {
+    pub id: String,
+    pub user_id: String,
+    pub telegram_id: String,
+    /// `entrada` ou `saida`.
+    pub direcao: String,
+    /// `pix`, `boleto`, `cartao_credito`…
+    pub meio: String,
+    pub valor_centavos: i64,
+    pub contraparte: String,
+    pub data: Option<NaiveDate>,
+    pub ja_ocorreu: bool,
+    pub descricao: String,
+    pub confidence: f32,
+    /// Já existe proposta parecida: o aviso avisa, em vez de virar lançamento repetido.
+    pub possivel_duplicata: bool,
+    pub subject: String,
+    /// Quem mandou o e-mail: é a prova que o dono tem para desconfiar de uma farsa.
+    pub from_email: String,
+    pub from_name: Option<String>,
+    pub account_label: String,
+}
+
 fn proposta_de(r: &sqlx::postgres::PgRow) -> Result<PropostaMail> {
     Ok(PropostaMail {
         id: r.try_get("id")?,
@@ -301,5 +326,74 @@ impl Db {
         .bind(user_id)
         .fetch_one(&self.pool)
         .await?)
+    }
+
+    /// Propostas de lançamento financeiro pendentes que ainda não foram avisadas no Telegram,
+    /// de quem tem o Telegram vinculado e os módulos de e-mail **e** dinheiro. Mais antigas primeiro.
+    pub async fn propostas_de_dinheiro_para_avisar(&self) -> Result<Vec<PropostaDinheiro>> {
+        let rows = sqlx::query(
+            "SELECT g.id, g.user_id, s.telegram_id, g.direcao, g.meio, g.valor_centavos, g.contraparte, \
+                    g.data, g.ja_ocorreu, g.descricao, g.confidence, g.possivel_duplicata, g.subject, \
+                    g.from_email, g.from_name, g.account_label \
+               FROM mail_money_suggestions g \
+               JOIN user_settings s ON s.loginhub_id::text = g.user_id \
+                    AND s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
+              WHERE g.status = 'pending' AND g.notified_at IS NULL \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id = s.loginhub_id AND um.ativo \
+                            AND (um.ate IS NULL OR um.ate > now()) \
+                            AND 'email' = ANY(um.modulos) AND 'dinheiro' = ANY(um.modulos)) \
+              ORDER BY g.created_at ASC LIMIT 50",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|r| {
+                Ok(PropostaDinheiro {
+                    id: r.try_get("id")?,
+                    user_id: r.try_get("user_id")?,
+                    telegram_id: r.try_get("telegram_id")?,
+                    direcao: r.try_get("direcao")?,
+                    meio: r.try_get("meio")?,
+                    valor_centavos: r.try_get("valor_centavos")?,
+                    contraparte: r.try_get("contraparte")?,
+                    data: r.try_get("data")?,
+                    ja_ocorreu: r.try_get("ja_ocorreu")?,
+                    descricao: r.try_get("descricao")?,
+                    confidence: r.try_get("confidence")?,
+                    possivel_duplicata: r.try_get("possivel_duplicata")?,
+                    subject: r.try_get("subject")?,
+                    from_email: r.try_get("from_email")?,
+                    from_name: r.try_get("from_name")?,
+                    account_label: r.try_get("account_label")?,
+                })
+            })
+            .collect()
+    }
+
+    /// Reivindica antes de enviar: no máximo um aviso por proposta, mesmo se o envio falhar.
+    pub async fn marcar_propostas_de_dinheiro_avisadas(&self, ids: &[String]) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        sqlx::query("UPDATE mail_money_suggestions SET notified_at = now(), notify_tries = notify_tries + 1 WHERE id = ANY($1::varchar[]) AND notified_at IS NULL")
+            .bind(ids)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Envio falhou: devolve a proposta para a fila, senão o aviso some para sempre
+    /// (a reivindicação é feita ANTES do envio, para não mandar duas vezes). Só até o teto de
+    /// tentativas: dono que bloqueou o bot não vira erro de minuto em minuto por 30 dias.
+    pub async fn devolver_proposta_de_dinheiro_para_a_fila(&self, id: &str, max_tentativas: i32) -> Result<bool> {
+        let r = sqlx::query(
+            "UPDATE mail_money_suggestions SET notified_at = NULL \
+              WHERE id = $1 AND status = 'pending' AND notify_tries < $2",
+        )
+        .bind(id)
+        .bind(max_tentativas)
+        .execute(&self.pool)
+        .await?;
+        Ok(r.rows_affected() > 0)
     }
 }

@@ -2,6 +2,7 @@
 
 pub mod crypto;
 pub mod imap;
+pub mod money;
 pub mod parse;
 pub mod triage;
 pub mod worker;

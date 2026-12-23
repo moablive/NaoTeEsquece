@@ -9,7 +9,7 @@ use teloxide::types::{CallbackQuery, ChatId, InlineKeyboardButton, InlineKeyboar
 
 use crate::app::App;
 use crate::wizard::{self, Cena, Entrada};
-use crate::{api, handlers, mail, money, notas, plano};
+use crate::{api, handlers, mail, mail_money, money, notas, plano};
 
 /// Ponto único de entrada, usado tanto pelo polling quanto pelo gateway.
 pub async fn handle_update(app: Arc<App>, update: Update) {
@@ -321,6 +321,28 @@ async fn on_callback(app: &Arc<App>, q: CallbackQuery) -> Result<()> {
             return app.html(chat, &plano::aviso_sem_modulo(plano::EMAIL)).await.map(|_| ());
         }
         return mail::clique(app, chat, msg.id(), tg, acao, id).await;
+    }
+
+    // Botões do aviso de dinheiro vindo por e-mail: exigem os dois módulos (e-mail e dinheiro).
+    if let Some((acao, id)) = q.data.as_deref().and_then(mail_money::ler_callback) {
+        let _ = app.bot.answer_callback_query(q.id.clone()).await;
+        for m in [plano::EMAIL, plano::DINHEIRO] {
+            if !plano::tem(&modulos, m) {
+                return app.html(chat, &plano::aviso_sem_modulo(m)).await.map(|_| ());
+            }
+        }
+        return mail_money::clique(app, chat, msg.id(), tg, acao, id).await;
+    }
+
+    // Escolha da conta do lançamento que veio de e-mail (segundo toque, depois de lançar).
+    if let Some((proposta, conta)) = q.data.as_deref().and_then(mail_money::ler_callback_conta) {
+        let _ = app.bot.answer_callback_query(q.id.clone()).await;
+        for m in [plano::EMAIL, plano::DINHEIRO] {
+            if !plano::tem(&modulos, m) {
+                return app.html(chat, &plano::aviso_sem_modulo(m)).await.map(|_| ());
+            }
+        }
+        return mail_money::clique_conta(app, chat, msg.id(), tg, &proposta, &conta).await;
     }
 
     // Financeiro: responde o clique sozinho (alguns avisos saem como toast).

@@ -3,6 +3,7 @@
 //! Usado por `routes/transactions.rs` e `routes/agente.rs` (e por quem mais listar lançamentos).
 use std::collections::HashMap;
 
+use axum::http::StatusCode;
 use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use regex::Regex;
 use serde::Serialize;
@@ -360,6 +361,76 @@ pub fn delta_do_lancamento(amount: &str, fatura: bool) -> String {
     } else {
         amount.to_string()
     }
+}
+
+/// Pagamento de fatura **dentro da transação aberta**: conta `credit_card` + categoria com
+/// `FATURA` no nome. Igual ao `ledger::is_fatura_payment_tx`, mas sem pegar outra conexão do pool
+/// (chamar o pool com locks na mão é deadlock esperando acontecer).
+pub async fn eh_pagamento_fatura(
+    tx: &mut sqlx::PgConnection,
+    conta: Uuid,
+    categoria: Uuid,
+) -> AppResult<bool> {
+    let r: Option<(bool,)> = sqlx::query_as(
+        "select (a.type = 'credit_card' and upper(c.name) like '%FATURA%')
+           from money_accounts a, money_categories c where a.id = $1 and c.id = $2",
+    )
+    .bind(conta)
+    .bind(categoria)
+    .fetch_optional(&mut *tx)
+    .await?;
+    Ok(r.is_some_and(|(b,)| b))
+}
+
+/// Põe conta/cartão em um lançamento que ainda **não tem conta**, aplicando a regra de saldo uma
+/// vez só (é a mesma usada pelas rotas de transação): pago mexe em saldo, pendente não, e
+/// pagamento de fatura entra com o sinal invertido (abate a dívida do cartão).
+///
+/// Recusa trocar conta já escolhida (`ja_tem_conta`) e recusa pagamento de fatura **já pago** sem
+/// comprovante — essa baixa é feita na aba Dinheiro, que sabe anexar o comprovante.
+pub async fn definir_conta(
+    tx: &mut sqlx::PgConnection,
+    loginhub_id: i32,
+    transacao: Uuid,
+    conta: Uuid,
+) -> AppResult<TxRow> {
+    let atual: TxRow = sqlx::query_as(&format!(
+        "select {TX_COLS} from money_transactions where id = $1 and loginhub_id = $2 for update"
+    ))
+    .bind(transacao)
+    .bind(loginhub_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| AppError::code(StatusCode::NOT_FOUND, "transaction_not_found"))?;
+    if atual.account_id.is_some() {
+        return Err(AppError::code(StatusCode::CONFLICT, "ja_tem_conta"));
+    }
+    let fatura = eh_pagamento_fatura(&mut *tx, conta, atual.category_id).await?;
+    if fatura && atual.status == "paid" && !atual.has_receipt {
+        return Err(AppError::code(
+            StatusCode::BAD_REQUEST,
+            "receipt_required_for_fatura_payment",
+        ));
+    }
+    let depois: TxRow = sqlx::query_as(&format!(
+        "update money_transactions set account_id = $3, updated_at = now()
+          where id = $1 and loginhub_id = $2 returning {TX_COLS}"
+    ))
+    .bind(transacao)
+    .bind(loginhub_id)
+    .bind(conta)
+    .fetch_one(&mut *tx)
+    .await?;
+    if depois.status == "paid" {
+        crate::money::services::ledger::apply_balance_delta(
+            &mut *tx,
+            loginhub_id,
+            conta,
+            &delta_do_lancamento(&depois.amount, fatura),
+        )
+        .await?;
+    }
+    Ok(depois)
 }
 
 /// O valor (texto numérico) é zero? (`Number(x) !== 0`)

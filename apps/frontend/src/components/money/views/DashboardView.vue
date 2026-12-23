@@ -417,7 +417,10 @@ const loadUpcoming = async (fromParam: string, toParam: string, fromDate: Date, 
       upcomingTransactions.value = [...pendingTransactions, ...upcomingLoans, ...creditCardInvoices]
         .filter((t: any) => {
            const d = new Date(t.originalOccurredAt);
-           return !dismissedKeys.value.includes(t.itemKey) && (t.isLoan || d >= upcomingFromDate) && d <= upcomingToDate;
+           // Pendência já vencida continua na lista (atrasada), como o empréstimo em aberto:
+           // sumir com uma conta a pagar vencida é o pior que esta tela pode fazer.
+           const pendenteVencida = t.status === 'pending' && !t.isCreditCard;
+           return !dismissedKeys.value.includes(t.itemKey) && (t.isLoan || pendenteVencida || d >= upcomingFromDate) && d <= upcomingToDate;
         })
         .sort((a: any, b: any) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime());
     }

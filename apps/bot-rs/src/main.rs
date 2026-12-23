@@ -17,6 +17,7 @@ mod fmt;
 mod gateway;
 mod handlers;
 mod mail;
+mod mail_money;
 mod money;
 mod notas;
 mod plano;

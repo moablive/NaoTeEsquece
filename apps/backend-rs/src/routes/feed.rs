@@ -36,10 +36,14 @@ async fn feed(State(st): State<AppState>, Path(file): Path<String>) -> Response 
     };
 
     match generate_user_ics_feed(&st.db, &user_id).await {
+        // `private, no-store`: o feed pode levar lançamento financeiro (quando o dono liga
+        // `ics_export_money`) e o token viaja na URL — nada disso fica em cache de proxy.
         Ok(ics) => (
             [
                 (header::CONTENT_TYPE, "text/calendar; charset=utf-8"),
                 (header::CONTENT_DISPOSITION, "attachment; filename=\"todoapp.ics\""),
+                (header::CACHE_CONTROL, "private, no-store, max-age=0"),
+                (header::REFERRER_POLICY, "no-referrer"),
             ],
             ics,
         )

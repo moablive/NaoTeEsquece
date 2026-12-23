@@ -91,9 +91,17 @@ async fn hub(
     Ok(json)
 }
 
+/// Linha de `user_modulos` como a tela do plano precisa: módulos, ativo, até, origem.
+type LinhaPlano = (
+    Vec<String>,
+    bool,
+    Option<chrono::DateTime<chrono::Utc>>,
+    String,
+);
+
 /// `GET /api/user/plano`: módulos que valem agora, até quando, e a assinatura (valor, ciclo, próxima cobrança) vinda do hub.
 async fn plano(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Value>> {
-    let linha: Option<(Vec<String>, bool, Option<chrono::DateTime<chrono::Utc>>, String)> =
+    let linha: Option<LinhaPlano> =
         sqlx::query_as("SELECT modulos, ativo, ate, origem FROM user_modulos WHERE loginhub_id = $1")
             .bind(i32::try_from(user.login_hub_id).unwrap_or(i32::MAX))
             .fetch_optional(&st.db)

@@ -83,7 +83,9 @@ async fn listar_rota(
 // ------------------------------------------------------------------ criação
 
 /// Insere um lançamento e aplica o efeito no saldo (mesma lógica do `POST /` e do `POST /bulk`).
-async fn inserir(
+/// Compartilhado com a aprovação das propostas de e-mail (`routes/mail.rs`), para o saldo seguir
+/// uma regra só.
+pub(crate) async fn inserir(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     db: &PgPool,
     loginhub_id: i32,

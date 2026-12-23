@@ -51,6 +51,48 @@ pub struct UpcomingResult {
     pub categorias: HashMap<String, Value>,
 }
 
+/// Quanto tempo para trás o aviso diário olha atrás de pendência vencida.
+pub const DIAS_VENCIDOS: i64 = 60;
+/// Quantos itens vencidos aparecem listados no aviso (o total soma TODOS, não só estes).
+pub const MAX_VENCIDOS_LISTADOS: usize = 10;
+
+/// Lançamentos **pendentes com data já passada** — conta a pagar que venceu e ninguém baixou.
+/// O aviso diário só olhava de hoje para a frente, então uma fatura vencida ontem sumia do radar.
+pub async fn get_vencidos(
+    api: &Api,
+    id: &str,
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+) -> ApiResult<UpcomingResult> {
+    let (from_s, to_s) = (jsdate::iso(&from), jsdate::iso(&to));
+    let rota = format!("/transactions?status=pending&sort=date_asc&limit=100&from={from_s}&to={to_s}");
+    let (tx, cats) = tokio::try_join!(api.get(&rota, id), api.get("/categories", id))?;
+    let categorias: HashMap<String, Value> = cats
+        .as_array()
+        .map(|a| a.iter().map(|c| (texto(campo(c, "id")), c.clone())).collect())
+        .unwrap_or_default();
+    let vazio = vec![];
+    // Só DESPESA vencida: receita pendente antiga (um recebimento que não caiu) não é conta a
+    // pagar e, somada junto, inverteria o total.
+    let items: Vec<Upcoming> = tx
+        .as_array()
+        .unwrap_or(&vazio)
+        .iter()
+        .filter(|t| texto(campo(t, "type")) == "expense")
+        .map(|t| Upcoming {
+            description: texto(campo(t, "description")),
+            amount: num(campo(t, "amount")),
+            kind: texto(campo(t, "type")),
+            occurred_at: texto(campo(t, "occurredAt")),
+            category_id: Some(texto(campo(t, "categoryId"))).filter(|s| !s.is_empty()),
+            is_loan: false,
+            is_credit_card: false,
+            is_subscription: false,
+        })
+        .collect();
+    Ok(UpcomingResult { items, categorias })
+}
+
 fn dia_do_mes(iso: &str) -> u32 {
     iso.get(8..10).and_then(|s| s.parse().ok()).unwrap_or(0)
 }

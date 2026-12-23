@@ -12,13 +12,19 @@ use futures_util::StreamExt;
 use sqlx::FromRow;
 
 use super::imap::{self, ImapError, Target};
-use super::{crypto, parse, triage};
+use super::{crypto, money, parse, triage};
 use crate::state::AppState;
 
 const FOLDER: &str = "INBOX";
+/// Só e-mail recente vira proposta de lançamento financeiro: sem isto, o primeiro deploy
+/// despejaria meses de histórico no Telegram do dono de uma vez só.
+const DINHEIRO_JANELA_HORAS: i64 = 24;
 const TRIAGE_BATCH: i64 = 20;
 const MAX_TRIES: i32 = 3;
 const RETENTION_DAYS: i64 = 180;
+/// Proposta de lançamento que o dono nunca decidiu vira `expired`: sem isto ela segura a mensagem
+/// contra a retenção para sempre e ocupa a chave de dedupe de uma cobrança igual meses depois.
+const DINHEIRO_EXPIRA_DIAS: i64 = 30;
 /// Contas sincronizando ao mesmo tempo: uma caixa lenta não atrasa as outras.
 const PARALLEL_ACCOUNTS: usize = 6;
 /// Cada espera de IMAP IDLE (abaixo do limite de ~30 min dos servidores).
@@ -390,7 +396,8 @@ async fn reconcile_window(
     sqlx::query(
         "DELETE FROM mail_messages m
           WHERE m.account_id = $1 AND m.folder = $2 AND m.uidvalidity = $3 AND m.uid >= $5 AND NOT (m.uid = ANY($4))
-            AND NOT EXISTS (SELECT 1 FROM mail_suggestions s WHERE s.message_id = m.id AND s.status = 'pending')",
+            AND NOT EXISTS (SELECT 1 FROM mail_suggestions s WHERE s.message_id = m.id AND s.status = 'pending')
+            AND NOT EXISTS (SELECT 1 FROM mail_money_suggestions d WHERE d.message_id = m.id AND d.status = 'pending')",
     )
     .bind(&acc.id)
     .bind(folder)
@@ -422,12 +429,14 @@ async fn load_rules(state: &AppState, user_id: &str) -> Result<Vec<triage::RuleR
 #[derive(Debug, FromRow)]
 struct PendingMail {
     id: String,
+    account_id: String,
     user_id: String,
     from_email: String,
     from_name: Option<String>,
     subject: String,
     body_text: String,
     triage_tries: i32,
+    received_at: NaiveDateTime,
 }
 
 /// Classifica as mensagens pendentes (uma de cada vez: o Ollama local é o gargalo). Devolve quantas processou.
@@ -437,7 +446,7 @@ pub async fn triage_pending(state: &AppState) -> usize {
         return 0;
     };
     let rows: Vec<PendingMail> = match sqlx::query_as(
-        "SELECT id, user_id, from_email, from_name, subject, body_text, triage_tries
+        "SELECT id, account_id, user_id, from_email, from_name, subject, body_text, triage_tries, received_at
            FROM mail_messages WHERE triage_state = 'pending' AND triage_tries < $1
           ORDER BY received_at DESC LIMIT $2",
     )
@@ -471,6 +480,10 @@ pub async fn triage_pending(state: &AppState) -> usize {
                 .unwrap_or(true);
         let rules = load_rules(state, &m.user_id).await.unwrap_or_default();
         let hit = triage::match_rules(&rules, &m.from_email);
+        let injecao = triage::looks_like_injection(&format!("{} {}", m.subject, m.body_text));
+        // O mesmo filtro vale para as duas perguntas ao modelo: LLM ligado, remetente não ignorado
+        // e texto sem cara de injeção de prompt.
+        let pode_ir_ao_modelo = llm_on && hit != triage::RuleHit::Ignore && !injecao;
 
         let verdict = if !llm_on {
             Ok(triage::Verdict {
@@ -482,7 +495,7 @@ pub async fn triage_pending(state: &AppState) -> usize {
                 category: triage::CAT_NOISE,
                 suggestion: None,
             })
-        } else if triage::looks_like_injection(&format!("{} {}", m.subject, m.body_text)) {
+        } else if injecao {
             tracing::warn!(mensagem = %m.id, "e-mail com cara de injeção de prompt: não vai ao modelo");
             Ok(triage::Verdict {
                 category: triage::CAT_FYI,
@@ -514,6 +527,9 @@ pub async fn triage_pending(state: &AppState) -> usize {
             Ok(v) => {
                 if save_verdict(state, &m, &v).await.is_ok() {
                     done += 1;
+                }
+                if pode_ir_ao_modelo {
+                    propor_dinheiro(state, &m, today).await;
                 }
             }
             Err(e) => {
@@ -567,6 +583,139 @@ async fn save_verdict(
     tx.commit().await
 }
 
+/// Segunda pergunta ao modelo, só para e-mail que cheira a dinheiro: nasce uma proposta de
+/// lançamento em `mail_money_suggestions`. Nada vira transação aqui — quem confirma é o dono,
+/// pelo bot do Telegram. Falha de rede/modelo é só log: a triagem da tarefa já foi gravada.
+async fn propor_dinheiro(state: &AppState, m: &PendingMail, today: chrono::NaiveDate) {
+    // 1) E-mail antigo não vira aviso (histórico não deve virar enxurrada no Telegram).
+    let limite = Utc::now().naive_utc() - chrono::Duration::hours(DINHEIRO_JANELA_HORAS);
+    if m.received_at < limite {
+        return;
+    }
+    // 2) Só quem tem o módulo financeiro contratado.
+    let Ok(loginhub_id) = m.user_id.parse::<i32>() else {
+        return;
+    };
+    let tem_dinheiro: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id = $1 AND um.ativo
+                         AND (um.ate IS NULL OR um.ate > now()) AND 'dinheiro' = ANY(um.modulos))",
+    )
+    .bind(loginhub_id)
+    .fetch_one(&state.db)
+    .await
+    .unwrap_or(false);
+    if !tem_dinheiro {
+        return;
+    }
+    // 3) Heurística barata antes de gastar o Ollama (que é o gargalo da fila).
+    //    O gate, o prompt e a conferência do valor olham EXATAMENTE o mesmo texto: senão o modelo
+    //    é chamado por um valor que ele nem vai ver, e `valor_confere` validaria contra o invisível.
+    let corpo: String = m.body_text.chars().take(money::PROMPT_BODY_CHARS).collect();
+    if !money::parece_movimentacao(&m.subject, &corpo) {
+        return;
+    }
+    let from = m
+        .from_name
+        .as_deref()
+        .map_or(m.from_email.clone(), |n| format!("{n} <{}>", m.from_email));
+    let mail = money::EmailForMoney {
+        from: &from,
+        subject: &m.subject,
+        body: &corpo,
+    };
+    let out = match money::ask_llm(
+        &state.http,
+        &state.config.ollama_url,
+        &state.config.mail_llm_model,
+        &mail,
+        today,
+    )
+    .await
+    {
+        Ok(o) => o,
+        Err(e) => {
+            tracing::warn!(mensagem = %m.id, erro = %e, "triagem financeira falhou");
+            return;
+        }
+    };
+    // O valor é conferido contra o texto do próprio e-mail (anti-alucinação e anti-injeção).
+    let texto = format!("{}\n{}", m.subject, corpo);
+    let Some(s) = money::validate(&out, today, &texto) else {
+        return;
+    };
+
+    // 4) Já existe proposta parecida? Banco e loja avisam o mesmo Pix com nomes diferentes de
+    //    contraparte (e às vezes sem data), então o índice único não pega. Aqui a comparação
+    //    ignora a contraparte e aceita a data com folga — e o desfecho NÃO é engolir o aviso:
+    //    ele sai marcado, para o dono conferir antes de lançar duas vezes a mesma coisa.
+    let gemea: Option<(String, String)> = sqlx::query_as(
+        "SELECT id, status FROM mail_money_suggestions
+          WHERE user_id = $1 AND direcao = $2 AND valor_centavos = $3
+            AND status IN ('pending', 'approved')
+            AND created_at > now() - interval '3 days'
+            AND ($4::date IS NULL OR data IS NULL OR abs(data - $4::date) <= 3)
+          ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(&m.user_id)
+    .bind(s.direcao)
+    .bind(s.valor_centavos)
+    .bind(s.data)
+    .fetch_optional(&state.db)
+    .await
+    .unwrap_or(None);
+    if let Some((outra, status)) = &gemea {
+        tracing::warn!(
+            mensagem = %m.id, gemea = %outra, status = %status,
+            "proposta financeira parecida com outra: vai avisada como possível duplicata"
+        );
+    }
+
+    let account_label: String = sqlx::query_scalar("SELECT label FROM mail_accounts WHERE id = $1")
+        .bind(&m.account_id)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+
+    let res = sqlx::query(
+        "INSERT INTO mail_money_suggestions
+            (id, user_id, message_id, from_email, from_name, subject, account_label, received_at,
+             direcao, meio, valor_centavos, contraparte, data, ja_ocorreu, descricao, confidence, possivel_duplicata)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(uuid::Uuid::new_v4().to_string())
+    .bind(&m.user_id)
+    .bind(&m.id)
+    .bind(&m.from_email)
+    .bind(&m.from_name)
+    .bind(&m.subject)
+    .bind(&account_label)
+    .bind(m.received_at)
+    .bind(s.direcao)
+    .bind(s.meio)
+    .bind(s.valor_centavos)
+    .bind(&s.contraparte)
+    .bind(s.data)
+    .bind(s.ja_ocorreu)
+    .bind(&s.descricao)
+    .bind(s.confidence)
+    .bind(gemea.is_some())
+    .execute(&state.db)
+    .await;
+    match res {
+        Ok(r) if r.rows_affected() > 0 => tracing::info!(
+            mensagem = %m.id, direcao = s.direcao, meio = s.meio, centavos = s.valor_centavos,
+            "proposta de lançamento financeiro criada"
+        ),
+        // Conflito = a mesma movimentação já virou aviso (mensagem repetida ou aviso do banco + da
+        // loja). Fica em `warn` para a supressão ser visível: é ela que poderia silenciar um aviso.
+        Ok(_) => tracing::warn!(mensagem = %m.id, "proposta financeira repetida, aviso suprimido"),
+        Err(e) => tracing::warn!(mensagem = %m.id, erro = %e, "não consegui gravar a proposta financeira"),
+    }
+}
+
 async fn tick(state: &AppState) {
     let ids: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM mail_accounts WHERE enabled ORDER BY last_sync_at NULLS FIRST",
@@ -580,10 +729,27 @@ async fn tick(state: &AppState) {
         })
         .await;
     while triage_pending(state).await > 0 {}
+    // Proposta financeira esquecida expira (o dono não decidiu em 30 dias): nenhuma transação é
+    // criada por isto — só deixa de segurar a mensagem e a chave de dedupe.
+    match sqlx::query(
+        "UPDATE mail_money_suggestions SET status = 'expired', decided_at = now()
+          WHERE status = 'pending' AND created_at < now() - make_interval(days => $1)",
+    )
+    .bind(i32::try_from(DINHEIRO_EXPIRA_DIAS).unwrap_or(30))
+    .execute(&state.db)
+    .await
+    {
+        Ok(r) if r.rows_affected() > 0 => {
+            tracing::info!(quantas = r.rows_affected(), "propostas financeiras expiradas sem decisão");
+        }
+        Err(e) => tracing::warn!(erro = %e, "não consegui expirar propostas financeiras"),
+        _ => {}
+    }
     let cutoff: NaiveDateTime = (Utc::now() - chrono::Duration::days(RETENTION_DAYS)).naive_utc();
     let _ = sqlx::query(
         "DELETE FROM mail_messages m WHERE m.received_at < $1
-            AND NOT EXISTS (SELECT 1 FROM mail_suggestions s WHERE s.message_id = m.id AND s.status = 'pending')",
+            AND NOT EXISTS (SELECT 1 FROM mail_suggestions s WHERE s.message_id = m.id AND s.status = 'pending')
+            AND NOT EXISTS (SELECT 1 FROM mail_money_suggestions d WHERE d.message_id = m.id AND d.status = 'pending')",
     )
     .bind(cutoff)
     .execute(&state.db)

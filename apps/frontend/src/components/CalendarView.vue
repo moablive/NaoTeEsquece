@@ -797,6 +797,62 @@ async function fetchMoneyAppEvents() {
   }
 }
 
+/**
+ * O lançamento confirmado no bot (ou no app) tem de aparecer aqui sem fechar a PWA.
+ *
+ * A camada do Dinheiro era buscada UMA vez, no `onMounted`: quem deixasse o calendário
+ * aberto e confirmasse um lançamento pelo Telegram não via nada até recarregar — foi
+ * exatamente a queixa de 22/12/2026. Agora a lista é refeita ao voltar o foco/visibilidade,
+ * num intervalo leve enquanto a aba está visível e quando o próprio app lança algo
+ * (`transaction-created`, o mesmo evento que a aba Dinheiro dispara).
+ */
+const RECARGA_MS = 60_000;
+/// Janela curta para não buscar duas vezes quando `visibilitychange` e `focus` chegam juntos.
+const DEBOUNCE_MS = 1_000;
+let recargaId: number | undefined;
+let recarregando = false;
+let ultimaRecarga = 0;
+
+async function recarregarMoneyApp() {
+  if (recarregando || !showMoneyAppLayer.value) return;
+  recarregando = true;
+  ultimaRecarga = Date.now();
+  try {
+    await fetchMoneyAppEvents();
+  } finally {
+    recarregando = false;
+  }
+}
+
+function aoVoltarAoCalendario() {
+  if (document.visibilityState !== 'visible') return;
+  if (Date.now() - ultimaRecarga < DEBOUNCE_MS) return;
+  void recarregarMoneyApp();
+}
+
+// O timer só existe enquanto a camada Dinheiro está ligada: nada de bater na API de minuto em
+// minuto para quem nem usa o módulo.
+watch(showMoneyAppLayer, (ligada) => {
+  if (recargaId) {
+    clearInterval(recargaId);
+    recargaId = undefined;
+  }
+  if (ligada) recargaId = window.setInterval(aoVoltarAoCalendario, RECARGA_MS);
+}, { immediate: true });
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', aoVoltarAoCalendario);
+  window.addEventListener('focus', aoVoltarAoCalendario);
+  window.addEventListener('transaction-created', recarregarMoneyApp);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', aoVoltarAoCalendario);
+  window.removeEventListener('focus', aoVoltarAoCalendario);
+  window.removeEventListener('transaction-created', recarregarMoneyApp);
+  if (recargaId) clearInterval(recargaId);
+});
+
 onMounted(async () => {
   try {
     const link = await api.get<{ linked: boolean }>('/integrations/moneyapp/status');

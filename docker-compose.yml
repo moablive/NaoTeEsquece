@@ -42,6 +42,12 @@ services:
     expose:
     - "3000"
     restart: always
+    # Log com teto: valor, assunto e remetente passam por aqui; nada de json-file infinito.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "todoapp-backend", "--healthcheck"]
       interval: 30s
@@ -75,6 +81,12 @@ services:
         - todoapp_frontend
         - lbs_todoapp_frontend
     restart: always
+    # Log com teto: valor, assunto e remetente passam por aqui; nada de json-file infinito.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   naoteesquece_bot:
     # Rust (teloxide + SQLx); o Node antigo foi removido em 03/12/2026.
@@ -95,6 +107,12 @@ services:
         - todoapp_bot
         - lbs_todoapp_bot
     restart: always
+    # Log com teto: valor, assunto e remetente passam por aqui; nada de json-file infinito.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 networks:
   awl_network:

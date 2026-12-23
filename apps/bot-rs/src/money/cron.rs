@@ -7,7 +7,9 @@ use crate::app::App;
 use crate::money::api::texto;
 use crate::money::format::{brl, esc_html};
 use crate::money::jsdate;
-use crate::money::upcoming::{Upcoming, UpcomingResult, get_upcoming};
+use crate::money::upcoming::{
+    DIAS_VENCIDOS, MAX_VENCIDOS_LISTADOS, Upcoming, UpcomingResult, get_upcoming, get_vencidos,
+};
 use chrono::{DateTime, NaiveTime, Utc};
 use serde_json::Value;
 use std::sync::Arc;
@@ -70,6 +72,53 @@ pub fn montar_aviso(
     Some(msg)
 }
 
+/// Aviso do que **já venceu** e segue pendente (todas as datas, não uma só).
+pub fn montar_aviso_vencidos(
+    nome: &str,
+    itens: &[Upcoming],
+    categorias: &std::collections::HashMap<String, Value>,
+) -> Option<String> {
+    if itens.is_empty() {
+        return None;
+    }
+    let nome = nome.trim();
+    let sujeito = if nome.is_empty() {
+        "Você".to_string()
+    } else {
+        format!("{}, você", esc_html(nome))
+    };
+    let mut msg = format!("🔴 <b>Vencidos</b> 🔴\n\n{sujeito} tem lançamentos pendentes com data já passada:\n\n");
+    // O total soma TUDO que veio; a lista mostra os primeiros. Total que só soma o que coube na
+    // tela é total mentiroso.
+    let total: f64 = itens.iter().map(|t| t.amount).sum();
+    let escondidos = itens.len().saturating_sub(MAX_VENCIDOS_LISTADOS);
+    for t in itens.iter().take(MAX_VENCIDOS_LISTADOS) {
+        let cat = t
+            .category_id
+            .as_ref()
+            .and_then(|c| categorias.get(c))
+            .map(|c| format!(" ({})", texto(c.get("name").unwrap_or(&Value::Null))))
+            .unwrap_or_default();
+        let dia = t.occurred_at.get(..10).unwrap_or("");
+        let dia = jsdate::parse(&t.occurred_at)
+            .map(|d| jsdate::to_local(&d).format("%d/%m").to_string())
+            .unwrap_or_else(|| dia.to_string());
+        msg += &format!(
+            "- {dia} {}{}: <b>{}</b>\n",
+            esc_html(&t.description),
+            esc_html(&cat),
+            brl(t.amount)
+        );
+    }
+    if escondidos > 0 {
+        msg += &format!("<i>…e mais {escondidos} na aba Dinheiro.</i>\n");
+    }
+    // Total como valor devido (positivo): "total vencido -299.90" só confunde.
+    msg += &format!("\n💰 <b>Total vencido:</b> {}", brl(total.abs()));
+    msg += "\n<i>Baixe ou ajuste na aba Dinheiro.</i>";
+    Some(msg)
+}
+
 async fn enviar(app: &App, telegram_id: &str, msg: &str, alvo: &str) {
     let Ok(chat) = telegram_id.parse::<i64>() else { return };
     match app
@@ -104,6 +153,9 @@ pub async fn rodar(app: &App) {
     let alvo = jsdate::add_days(&de, 7);
     let alvo_ymd = jsdate::to_utc(&alvo).format("%Y-%m-%d").to_string();
     let alvo_txt = format!("daqui a <b>exatos 7 dias</b> ({})", alvo.format("%d/%m/%Y"));
+    // Janela do que já venceu: até um segundo antes de hoje 00:00 (hoje já tem aviso próprio).
+    let vencidos_de = jsdate::to_utc(&jsdate::add_days(&de, -(DIAS_VENCIDOS as i32)));
+    let vencidos_ate = de_utc - chrono::Duration::milliseconds(1);
 
     for u in usuarios {
         let tg = texto(u.get("telegramId").unwrap_or(&Value::Null));
@@ -122,6 +174,15 @@ pub async fn rodar(app: &App) {
                 }
             }
             Err(e) => tracing::error!("Erro ao processar notificações para usuário {id}: {e:#}"),
+        }
+        // O que venceu e ninguém baixou (inclusive o que entrou por e-mail e nasceu vencido).
+        match get_vencidos(&app.money.api, &id, vencidos_de, vencidos_ate).await {
+            Ok(UpcomingResult { items, categorias }) => {
+                if let Some(m) = montar_aviso_vencidos(&nome, &items, &categorias) {
+                    enviar(app, &tg, &m, "vencidos").await;
+                }
+            }
+            Err(e) => tracing::error!("Erro ao processar vencidos para usuário {id}: {e:#}"),
         }
     }
 }
@@ -205,6 +266,32 @@ mod tests {
                 .unwrap()
                 .contains("\n\nVocê tem lançamentos")
         );
+    }
+
+    #[test]
+    fn aviso_de_vencidos_lista_tudo_com_o_dia() {
+        let mut cats = HashMap::new();
+        cats.insert("c".to_string(), serde_json::json!({"name":"E-mail 📧"}));
+        let itens = vec![
+            item("[E-mail] Fatura · Mercado Pago", -199.90, "2026-12-21T12:00:00.000Z"),
+            item("Luz", -100.0, "2026-12-10T12:00:00.000Z"),
+        ];
+        let m = montar_aviso_vencidos("Moab", &itens, &cats).expect("aviso");
+        assert!(m.starts_with("🔴 <b>Vencidos</b> 🔴"), "{m}");
+        assert!(m.contains("Moab, você tem lançamentos pendentes"), "{m}");
+        assert!(m.contains("21/12 [E-mail] Fatura · Mercado Pago (E-mail 📧)"), "{m}");
+        assert!(m.contains("10/12 Luz"), "{m}");
+        assert!(m.contains("💰 <b>Total vencido:</b> R$ 299.90"), "{m}");
+        // total soma tudo, lista mostra os 10 primeiros
+        let muitos: Vec<Upcoming> = (0..13)
+            .map(|i| item(&format!("Conta {i}"), -10.0, "2026-12-01T12:00:00.000Z"))
+            .collect();
+        let m2 = montar_aviso_vencidos("", &muitos, &cats).expect("aviso");
+        assert!(m2.contains("…e mais 3 na aba Dinheiro."), "{m2}");
+        assert!(m2.contains("Total vencido:</b> R$ 130.00"), "{m2}");
+        assert!(m2.contains("Você tem lançamentos pendentes"), "{m2}");
+        // nada vencido, nada de mensagem
+        assert!(montar_aviso_vencidos("Moab", &[], &cats).is_none());
     }
 
     #[test]

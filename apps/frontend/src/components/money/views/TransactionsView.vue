@@ -30,6 +30,10 @@ const filterEmpresa = ref<string>('all');
 const empresasStore = useMoneyEmpresasStore();
 /** Lançado pelo 💰 Financeiro do conselho e ainda esperando o dono confirmar. */
 const ehDoAgente = (t: Transaction) => t.status === 'pending' && t.description.startsWith('[Financeiro] ');
+/** Veio de e-mail (confirmado no bot): a origem fica visível na lista. */
+const ehDoEmail = (t: Transaction) => t.description.startsWith('[E-mail] ');
+/** Sem conta: aparece em tudo, mas não mexe em saldo nenhum até o dono escolher a conta. */
+const semConta = (t: Transaction) => !t.accountId;
 const filterPeriod = ref<'current_month' | 'next_month' | 'all'>('current_month');
 const filterSearch = ref('');
 const selectedRow = ref<Transaction | null>(null);
@@ -508,6 +512,7 @@ async function handleBulkDelete() {
                 <div class="flex flex-col min-w-0">
                   <span class="font-medium text-sm text-m-fg/90 truncate">{{ r.description }}</span>
                   <span v-if="ehDoAgente(r)" class="self-start px-1.5 py-0.5 rounded-md bg-m-lime/20 text-m-fg text-[10px] font-semibold" title="Lançado pelo agente financeiro: confira e confirme">💰 agente – confirmar</span>
+                  <span v-if="semConta(r)" class="self-start px-1.5 py-0.5 rounded-md bg-m-surface-overlay text-m-muted text-[10px] font-semibold" title="Sem conta: não mexe em saldo. Toque para escolher a conta.">🏦 sem conta</span>
                   <span class="text-xs text-m-muted sm:hidden">{{ formatTime(r.occurredAt) }}</span>
                 </div>
               </div>
@@ -529,6 +534,8 @@ async function handleBulkDelete() {
               <div class="hidden sm:flex items-center justify-start gap-2 min-w-0">
                 <span class="font-medium text-sm text-m-fg/90 truncate">{{ r.description }}</span>
                 <span v-if="ehDoAgente(r)" class="shrink-0 px-1.5 py-0.5 rounded-md bg-m-lime/20 text-m-fg text-[10px] font-semibold" title="Lançado pelo agente financeiro: confira e confirme">💰 agente – confirmar</span>
+                <span v-if="ehDoEmail(r)" class="shrink-0 px-1.5 py-0.5 rounded-md bg-m-accent/15 text-m-accent text-[10px] font-semibold" title="Veio de um e-mail e foi confirmado por você no bot">📧 e-mail</span>
+                <span v-if="semConta(r)" class="shrink-0 px-1.5 py-0.5 rounded-md bg-m-surface-overlay text-m-muted text-[10px] font-semibold" title="Sem conta: não mexe em saldo. Edite para escolher a conta.">🏦 sem conta</span>
               </div>
               
               <!-- Desktop Col 3: Comprovante -->
