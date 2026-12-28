@@ -63,19 +63,6 @@
           </button>
         </form>
 
-        <!-- Entrada pelo cofre do LoginHUB: o cofre abre com a digital do aparelho
-             e assina a entrada; a volta e em /entrar (lib/cofreEntrada.ts). -->
-        <button
-          type="button"
-          :disabled="isLoading"
-          class="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-surface-border py-3.5 text-sm font-medium text-muted transition-colors duration-300 hover:border-accent hover:text-white disabled:opacity-70"
-          @click="entrarPeloCofre"
-        >
-          <!-- logo oficial do LoginHUB (apps/ui/public/favicon.svg do hub) -->
-          <svg class="h-5 w-5 shrink-0" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="120" fill="#2563EB"/><path fill="#fff" d="M256 64C256 64 416 96 416 224C416 339.6 348.6 428.6 256 448C163.4 428.6 96 339.6 96 224C96 96 256 64 256 64Z"/><circle cx="256" cy="200" r="30" fill="#2563EB"/><path fill="#2563EB" d="M256 240L230 320H282L256 240Z"/></svg>
-          Entrar pelo cofre do LoginHUB
-        </button>
-
         <button
           type="button"
           :disabled="isLoading"
@@ -206,7 +193,7 @@
 
 <script setup lang="ts">
 import GoogleAuthAviso from '../components/GoogleAuthAviso.vue';
-import { onMounted, ref } from 'vue';
+import { ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useRouter } from 'vue-router';
 import { useConfirmDialog } from '@/composables/useConfirmDialog';
@@ -292,8 +279,6 @@ function traduzir(e: unknown): string {
   if (cod === 'CHALLENGE_INVALIDO') return 'A janela de verificacao expirou. Faca login de novo.';
   if (cod === 'MUITAS_TENTATIVAS') return (e as Error).message;
   if (cod === 'REDE') return 'Sem conexao com o servidor de login.';
-  if (cod === 'ENTRADA_INVALIDA') return 'O cofre nao confirmou a entrada. Entre com e-mail e senha.';
-  if (cod === 'PASSKEY_INDISPONIVEL') return 'A entrada pelo cofre nao esta disponivel para esta conta.';
   return (e as Error)?.message || 'Nao foi possivel concluir.';
 }
 
@@ -331,33 +316,6 @@ async function handleSegundoFator() {
     erro.value = traduzir(e);
   } finally {
     isChanging.value = false;
-  }
-}
-
-// Volta do cofre do LoginHUB: a assinatura veio no `#` e vira sessao antes de qualquer outra coisa.
-onMounted(async () => {
-  isLoading.value = true;
-  try {
-    if (await authStore.concluirEntradaPeloCofre()) router.push('/');
-  } catch (e) {
-    erro.value = traduzir(e);
-    await alertar({ title: 'Nao foi possivel entrar', message: erro.value });
-  } finally {
-    isLoading.value = false;
-  }
-});
-
-async function entrarPeloCofre() {
-  if (isLoading.value) return;
-  isLoading.value = true;
-  erro.value = null;
-  try {
-    // A pagina sai do app; `isLoading` so volta se o cofre nao abriu.
-    await authStore.irAoCofreParaEntrar();
-  } catch (e) {
-    isLoading.value = false;
-    erro.value = traduzir(e);
-    await alertar({ title: 'Nao foi possivel entrar', message: erro.value });
   }
 }
 </script>
