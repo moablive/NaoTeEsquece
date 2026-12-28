@@ -230,8 +230,6 @@ const URL_APP: &str = "https://naoteesquece.astralwavelabel.com";
 /// Corpo do e-mail no chat: o resto fica no app (o Telegram aceita 4096 caracteres por mensagem).
 const LIMITE_CORPO: usize = 3500;
 const LIMITE_PREVIA: usize = 200;
-/// Acima disto, os avisos de uma rodada viram uma mensagem só (não enche o chat numa rajada).
-const MAX_AVISOS_SOLTOS: usize = 3;
 
 fn nome_do_remetente(nome: Option<&str>, email: &str) -> String {
     match nome.map(str::trim).filter(|n| !n.is_empty()) {
@@ -320,29 +318,13 @@ pub fn texto_spam(remetente: &str) -> String {
     format!("🗑 <b>{}</b> marcado como spam. Não vou mais avisar e-mails dele.", esc_html(remetente))
 }
 
-fn texto_do_aviso(e: &EmailParaAvisar) -> String {
-    let assunto = cortar(&e.subject, LIMITE_ASSUNTO);
-    let assunto = if assunto.is_empty() { "(sem assunto)".to_string() } else { assunto };
-    let mut t = format!(
-        "📬 <b>Novo e-mail</b>\nDe: {}\n<b>{}</b>",
-        nome_do_remetente(e.from_name.as_deref(), &e.from_email),
-        esc_html(&assunto)
-    );
-    let previa = cortar(&e.snippet, LIMITE_PREVIA);
-    if !previa.is_empty() {
-        t += &format!("\n<i>{}</i>", esc_html(&previa));
-    }
-    t += &format!("\n📥 {}", esc_html(&cortar(&e.account_label, 40)));
-    t
-}
-
 fn rotulo_do_botao(nome: Option<&str>, email: &str, assunto: &str) -> String {
     let de = cortar(nome.map(str::trim).filter(|n| !n.is_empty()).unwrap_or(email), 18);
     let assunto = cortar(assunto, 24);
     format!("👁 {de}: {}", if assunto.is_empty() { "(sem assunto)".to_string() } else { assunto })
 }
 
-/// Cron de minuto: avisa os e-mails novos da caixa de entrada, cada um com o botão "Exibir e-mail".
+/// Cron de minuto: avisa os e-mails novos da caixa de entrada por push no app (nunca pelo chat do Telegram).
 pub async fn avisar_novos(app: &App) -> Result<()> {
     let todos = app.db.emails_para_avisar().await?;
     let mut por_usuario: std::collections::BTreeMap<String, Vec<EmailParaAvisar>> = std::collections::BTreeMap::new();
@@ -350,55 +332,43 @@ pub async fn avisar_novos(app: &App) -> Result<()> {
         por_usuario.entry(e.user_id.clone()).or_default().push(e);
     }
     for (user_id, lista) in por_usuario {
-        let telegram_id = lista[0].telegram_id.clone();
-        if !crate::notify::notificacao_ligada(&app.cfg.disabled_notifications_file, &telegram_id) {
-            continue;
-        }
-        let Ok(chat) = telegram_id.parse::<i64>() else { continue };
         // Reivindica antes de enviar: no máximo um aviso por e-mail, mesmo se o envio falhar.
         let ids: Vec<String> = lista.iter().map(|e| e.id.clone()).collect();
         app.db.marcar_emails_avisados(&ids).await?;
-        if let Err(e) = enviar_avisos(app, ChatId(chat), &lista).await {
-            tracing::error!("[mail] falha ao avisar e-mails novos de {user_id}: {e:#}");
-        } else {
-            tracing::info!("📬 {} e-mail(s) novo(s) avisado(s) para {telegram_id}", lista.len());
+        let push_ligado = match app.db.reminder_settings(&user_id).await {
+            Ok(s) => s.notify_push,
+            Err(e) => {
+                tracing::warn!("[mail] sem preferências de {user_id}, avisando por push mesmo assim: {e:#}");
+                true
+            }
+        };
+        if !push_ligado {
+            continue;
         }
+        let (titulo, corpo) = push_do_aviso(&lista);
+        app.pusher.enviar_ao_usuario(&app.db, &user_id, &titulo, &corpo).await;
+        tracing::info!("📬 {} e-mail(s) novo(s) avisado(s) por push para {user_id}", lista.len());
     }
     Ok(())
 }
 
-async fn enviar_avisos(app: &App, chat: ChatId, lista: &[EmailParaAvisar]) -> Result<()> {
-    if lista.len() <= MAX_AVISOS_SOLTOS {
-        for e in lista {
-            let teclado = inline(vec![vec![
-                ("👁 Exibir e-mail", callback_data(Acao::Ver, &e.id)),
-                ("🗑 Spam", callback_data(Acao::Spam, &e.id)),
-            ]]);
-            app.html_inline(chat, &texto_do_aviso(e), teclado).await?;
-        }
-        return Ok(());
+fn de_do_email(e: &EmailParaAvisar) -> String {
+    cortar(e.from_name.as_deref().filter(|n| !n.trim().is_empty()).unwrap_or(&e.from_email), 50)
+}
+
+/// Texto puro (push não renderiza HTML): um e-mail mostra remetente, assunto e prévia; vários viram uma lista.
+fn push_do_aviso(lista: &[EmailParaAvisar]) -> (String, String) {
+    let assunto_de = |e: &EmailParaAvisar| {
+        let a = cortar(&e.subject, LIMITE_ASSUNTO);
+        if a.is_empty() { "(sem assunto)".to_string() } else { a }
+    };
+    if let [e] = lista {
+        let previa = cortar(&e.snippet, LIMITE_PREVIA);
+        let corpo = if previa.is_empty() { assunto_de(e) } else { format!("{}\n{previa}", assunto_de(e)) };
+        return (format!("📬 {}", de_do_email(e)), corpo);
     }
-    let mut t = format!("📬 <b>{} novos e-mails</b>\n", lista.len());
-    for e in lista.iter().rev().take(8) {
-        let assunto = cortar(&e.subject, LIMITE_ASSUNTO);
-        t += &format!(
-            "\n• <b>{}</b>\n  {}",
-            esc_html(&cortar(e.from_name.as_deref().filter(|n| !n.trim().is_empty()).unwrap_or(&e.from_email), 50)),
-            esc_html(if assunto.is_empty() { "(sem assunto)" } else { &assunto })
-        );
-    }
-    if lista.len() > 8 {
-        t += "\n\n<i>Mostrando os 8 mais recentes; o resto está em 📬 Novos E-mails.</i>";
-    }
-    let rotulos: Vec<(String, String)> = lista
-        .iter()
-        .rev()
-        .take(8)
-        .map(|e| (rotulo_do_botao(e.from_name.as_deref(), &e.from_email, &e.subject), callback_data(Acao::Ver, &e.id)))
-        .collect();
-    let teclado = inline(rotulos.iter().map(|(r, d)| vec![(r.as_str(), d.clone())]).collect());
-    app.html_inline(chat, &t, teclado).await?;
-    Ok(())
+    let linhas: Vec<String> = lista.iter().rev().take(5).map(|e| format!("{}: {}", de_do_email(e), assunto_de(e))).collect();
+    (format!("📬 {} novos e-mails", lista.len()), linhas.join("\n"))
 }
 
 /// `/novos`: os não lidos das caixas de entrada de todas as contas.
@@ -611,19 +581,21 @@ mod testes {
     }
 
     #[test]
-    fn aviso_de_email_novo_tem_remetente_assunto_e_previa() {
+    fn push_de_email_novo_tem_remetente_assunto_e_previa() {
         let e = EmailParaAvisar {
             id: UUID.into(),
             user_id: "1".into(),
-            telegram_id: "2".into(),
             from_name: None,
             from_email: "a@b.com".into(),
             subject: "Reunião <hoje>".into(),
             snippet: "Posso   confirmar?".into(),
             account_label: "Contato".into(),
         };
-        let t = texto_do_aviso(&e);
-        assert!(t.contains("Novo e-mail") && t.contains("a@b.com") && t.contains("Reunião &lt;hoje&gt;") && t.contains("Posso confirmar?"));
+        let (titulo, corpo) = push_do_aviso(std::slice::from_ref(&e));
+        assert!(titulo.contains("a@b.com"), "{titulo}");
+        assert!(corpo.contains("Reunião <hoje>") && corpo.contains("Posso confirmar?"), "{corpo}");
+        let (titulo, corpo) = push_do_aviso(&[e.clone(), e]);
+        assert!(titulo.contains("2 novos e-mails") && corpo.lines().count() == 2, "{titulo} {corpo}");
     }
 
     #[test]

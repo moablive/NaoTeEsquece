@@ -37,12 +37,11 @@ pub struct EmailNovo {
     pub received_at: NaiveDateTime,
 }
 
-/// E-mail novo a avisar no Telegram.
+/// E-mail novo a avisar por push no app.
 #[derive(Debug, Clone)]
 pub struct EmailParaAvisar {
     pub id: String,
     pub user_id: String,
-    pub telegram_id: String,
     pub from_name: Option<String>,
     pub from_email: String,
     pub subject: String,
@@ -124,7 +123,7 @@ impl Db {
                FROM user_settings s \
                LEFT JOIN mail_settings ms ON ms.user_id = s.loginhub_id::text \
               WHERE s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
-                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id = s.loginhub_id AND um.ativo \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id::text = m.user_id AND um.ativo \
                             AND (um.ate IS NULL OR um.ate > now()) AND 'email' = ANY(um.modulos)) \
                 AND EXISTS (SELECT 1 FROM mail_suggestions g \
                              WHERE g.user_id = s.loginhub_id::text AND g.status = 'pending' AND g.notified_at IS NULL)",
@@ -236,19 +235,18 @@ impl Db {
             .collect()
     }
 
-    /// Não lidos da caixa de entrada que ainda não foram avisados no Telegram (só das últimas 12 h, sem newsletter),
-    /// de quem tem o Telegram vinculado e o módulo de e-mail. Os mais antigos primeiro.
+    /// Não lidos da caixa de entrada que ainda não foram avisados por push (só das últimas 12 h, sem newsletter),
+    /// de quem tem o módulo de e-mail. Os mais antigos primeiro.
     pub async fn emails_para_avisar(&self) -> Result<Vec<EmailParaAvisar>> {
         let rows = sqlx::query(
-            "SELECT m.id, m.user_id, s.telegram_id, m.from_name, m.from_email, m.subject, m.snippet, \
+            "SELECT m.id, m.user_id, m.from_name, m.from_email, m.subject, m.snippet, \
                     a.label AS account_label \
                FROM mail_messages m \
                JOIN mail_accounts a ON a.id = m.account_id AND a.enabled \
                JOIN mail_folders f ON f.account_id = m.account_id AND f.folder = m.folder AND f.role = 'inbox' \
-               JOIN user_settings s ON s.loginhub_id::text = m.user_id AND s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
               WHERE m.tg_notified_at IS NULL AND NOT m.is_read AND NOT m.is_bulk \
                 AND m.received_at > (now() AT TIME ZONE 'utc') - interval '12 hours' \
-                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id = s.loginhub_id AND um.ativo \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id::text = m.user_id AND um.ativo \
                             AND (um.ate IS NULL OR um.ate > now()) AND 'email' = ANY(um.modulos)) \
               ORDER BY m.received_at ASC LIMIT 200",
         )
@@ -259,7 +257,6 @@ impl Db {
                 Ok(EmailParaAvisar {
                     id: r.try_get("id")?,
                     user_id: r.try_get("user_id")?,
-                    telegram_id: r.try_get("telegram_id")?,
                     from_name: r.try_get("from_name")?,
                     from_email: r.try_get("from_email")?,
                     subject: r.try_get("subject")?,
@@ -368,7 +365,7 @@ impl Db {
                JOIN user_settings s ON s.loginhub_id::text = g.user_id \
                     AND s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
               WHERE g.status = 'pending' AND g.notified_at IS NULL \
-                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id = s.loginhub_id AND um.ativo \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id::text = m.user_id AND um.ativo \
                             AND (um.ate IS NULL OR um.ate > now()) \
                             AND 'email' = ANY(um.modulos) AND 'dinheiro' = ANY(um.modulos)) \
               ORDER BY g.created_at ASC LIMIT 50",
