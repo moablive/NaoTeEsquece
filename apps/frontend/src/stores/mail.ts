@@ -35,7 +35,7 @@ export const useMailStore = defineStore('mail', {
     messages: [] as MailMessageSummaryDto[],
     suggestions: [] as MailSuggestionDto[],
     rules: [] as MailRuleDto[],
-    /** Ajustes de cada caixa, carregados quando a caixa é aberta em Contas e ajustes. */
+    /** Ajustes de cada caixa, carregados quando a caixa é aberta em Ajustes. */
     settingsByAccount: {} as Record<string, MailSettingsDto>,
     activeMessage: null as MailMessageDto | null,
     filters: { accountId: null, folder: null, category: null, unreadOnly: false, q: '' } as MailMessageFilters,

@@ -46,7 +46,7 @@ const tab = ref<Tab>('caixa');
 const tabs: { id: Tab; label: string; icon: Component }[] = [
   { id: 'caixa', label: 'Caixa de entrada', icon: InboxIcon },
   { id: 'propostas', label: 'Propostas de tarefa', icon: SparklesIcon },
-  { id: 'config', label: 'Contas e ajustes', icon: Cog6ToothIcon },
+  { id: 'config', label: 'Ajustes', icon: Cog6ToothIcon },
 ];
 
 onMounted(async () => {
