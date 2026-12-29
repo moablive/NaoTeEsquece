@@ -199,6 +199,18 @@ export const useMailStore = defineStore('mail', {
       if (idx !== -1) this.accounts[idx] = acc;
       return acc;
     },
+    /** Grava a ordem das caixas (lista completa de ids). Atualiza na hora e desfaz se o servidor recusar. */
+    async reorderAccounts(ids: string[]) {
+      const antes = this.accounts;
+      const porId = new Map(antes.map((a) => [a.id, a]));
+      this.accounts = ids.map((id) => porId.get(id)).filter((a): a is MailAccountDto => !!a);
+      try {
+        await api.put('/mail/accounts/order', { ids });
+      } catch (e) {
+        this.accounts = antes;
+        throw e;
+      }
+    },
     async removeAccount(id: string) {
       await api.delete(`/mail/accounts/${id}`);
       this.accounts = this.accounts.filter((a) => a.id !== id);

@@ -90,13 +90,35 @@
         Nenhuma caixa conectada. Conecte uma para o app ler seus e-mails e propor tarefas.
       </p>
 
+      <p v-if="mail.accounts.length > 1" class="text-[12px] text-[var(--muted)] mb-2">
+        Ordem das caixas: arraste pela alça ⠿ ou use as setas. A lista do e-mail segue esta ordem.
+      </p>
+      <p v-if="orderError" class="text-[12px] text-[#ff3b30] mb-2">{{ orderError }}</p>
       <ul class="space-y-2">
         <li
-          v-for="a in mail.accounts"
+          v-for="(a, i) in mail.accounts"
           :key="a.id"
-          class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-soft)] p-4"
+          class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-soft)] p-4 transition-opacity"
+          :class="[dragId === a.id ? 'opacity-40' : '', overId === a.id && dragId !== a.id ? 'ring-2 ring-[var(--accent)]' : '']"
+          @dragover.prevent="overId = a.id"
+          @dragleave="overId === a.id && (overId = null)"
+          @drop.prevent="dropOn(a.id)"
         >
           <div class="flex items-center gap-3">
+            <div v-if="mail.accounts.length > 1" class="flex items-center gap-1 -ml-1 shrink-0">
+              <span
+                class="cursor-grab active:cursor-grabbing select-none px-1 text-[18px] leading-none text-[var(--muted)] hover:text-[var(--text)]"
+                draggable="true"
+                title="Arraste para reordenar"
+                aria-hidden="true"
+                @dragstart="dragId = a.id; ($event.dataTransfer as DataTransfer).effectAllowed = 'move'"
+                @dragend="dragId = null; overId = null"
+              >⠿</span>
+              <div class="flex flex-col">
+                <button type="button" class="text-[10px] leading-none px-1 text-[var(--muted)] hover:text-[var(--text)] disabled:opacity-30" :disabled="i === 0" aria-label="Subir caixa" @click="move(a.id, -1)">▲</button>
+                <button type="button" class="text-[10px] leading-none px-1 text-[var(--muted)] hover:text-[var(--text)] disabled:opacity-30" :disabled="i === mail.accounts.length - 1" aria-label="Descer caixa" @click="move(a.id, 1)">▼</button>
+              </div>
+            </div>
             <ProvedorLogo :conta="a" :tamanho="36" />
             <div class="min-w-0 flex-1">
               <p class="text-[14px] font-medium text-[var(--text)] truncate">{{ a.label }}</p>
@@ -321,6 +343,41 @@ async function addAccount() {
   } finally {
     saving.value = false;
   }
+}
+
+// ── Ordem das caixas ─────────────────────────────────────────────────
+const dragId = ref<string | null>(null);
+const overId = ref<string | null>(null);
+const orderError = ref('');
+
+async function saveOrder(ids: string[]) {
+  orderError.value = '';
+  try {
+    await mail.reorderAccounts(ids);
+  } catch (e) {
+    orderError.value = mailErrorText(e, 'Não consegui salvar a ordem.');
+  }
+}
+
+function dropOn(targetId: string) {
+  const from = dragId.value;
+  dragId.value = null;
+  overId.value = null;
+  if (!from || from === targetId) return;
+  const ids = mail.accounts.map((a) => a.id);
+  ids.splice(ids.indexOf(from), 1);
+  ids.splice(ids.indexOf(targetId), 0, from);
+  void saveOrder(ids);
+}
+
+function move(id: string, delta: -1 | 1) {
+  const ids = mail.accounts.map((a) => a.id);
+  const i = ids.indexOf(id);
+  const j = i + delta;
+  if (j < 0 || j >= ids.length) return;
+  ids.splice(i, 1);
+  ids.splice(j, 0, id);
+  void saveOrder(ids);
 }
 
 async function toggle(a: MailAccountDto, enabled: boolean) {

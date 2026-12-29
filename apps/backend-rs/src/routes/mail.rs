@@ -2,7 +2,7 @@
 
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::{delete, get, patch, post};
+use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -25,6 +25,7 @@ const PREFIXO_EMAIL: &str = "[E-mail] ";
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/accounts", get(list_accounts).post(create_account))
+        .route("/accounts/order", put(reorder_accounts))
         .route(
             "/accounts/{id}",
             patch(update_account).delete(delete_account),
@@ -89,7 +90,7 @@ async fn list_accounts(
     user: AuthUser,
 ) -> ApiResult<Json<Vec<MailAccount>>> {
     let rows = sqlx::query_as::<_, MailAccount>(&format!(
-        "SELECT {ACCOUNT_COLS} FROM mail_accounts WHERE user_id = $1 ORDER BY created_at"
+        "SELECT {ACCOUNT_COLS} FROM mail_accounts WHERE user_id = $1 ORDER BY position, created_at"
     ))
     .bind(user.owner_id())
     .fetch_all(&st.db)
@@ -185,8 +186,9 @@ async fn create_account(
 
     let secret = crypto::encrypt(key, &b.password).map_err(ApiError::internal)?;
     let row = sqlx::query_as::<_, MailAccount>(&format!(
-        "INSERT INTO mail_accounts (id, user_id, label, email, provider, imap_host, imap_port, imap_user, secret_enc, sync_days)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING {ACCOUNT_COLS}"
+        "INSERT INTO mail_accounts (id, user_id, label, email, provider, imap_host, imap_port, imap_user, secret_enc, sync_days, position)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+                 (SELECT COALESCE(MAX(position), 0) + 1 FROM mail_accounts WHERE user_id = $2)) RETURNING {ACCOUNT_COLS}"
     ))
     .bind(uuid::Uuid::new_v4().to_string())
     .bind(&owner)
@@ -296,6 +298,43 @@ async fn delete_account(
         return Err(ApiError::not_found());
     }
     // Propostas e mensagens saem junto (ON DELETE CASCADE); tarefas já criadas ficam.
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Deserialize)]
+struct ReorderAccounts {
+    ids: Vec<String>,
+}
+
+/// Grava a ordem das caixas: `ids` é a lista completa, na ordem desejada.
+async fn reorder_accounts(
+    State(st): State<AppState>,
+    user: AuthUser,
+    ValidJson(b): ValidJson<ReorderAccounts>,
+) -> ApiResult<StatusCode> {
+    let owner = user.owner_id();
+    let mut tx = st.db.begin().await?;
+    let atuais: Vec<String> = sqlx::query_scalar("SELECT id FROM mail_accounts WHERE user_id = $1")
+        .bind(&owner)
+        .fetch_all(&mut *tx)
+        .await?;
+    let mut pedidos = b.ids.clone();
+    pedidos.sort();
+    pedidos.dedup();
+    let mut esperados = atuais;
+    esperados.sort();
+    if pedidos != esperados || pedidos.len() != b.ids.len() {
+        return Err(ApiError::bad_request("ids deve listar todas as caixas, sem repetir"));
+    }
+    for (i, id) in b.ids.iter().enumerate() {
+        sqlx::query("UPDATE mail_accounts SET position = $1 WHERE id = $2 AND user_id = $3")
+            .bind(i as i32 + 1)
+            .bind(id)
+            .bind(&owner)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
