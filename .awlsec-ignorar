@@ -1,3 +1,8 @@
 # Painel local do gateway dedicado (porta efemera em 127.0.0.1): risco aceito pelo dono em 21/12/2026.
 # So loopback, sem rota de container/LAN/Tailscale; /api/profiles,sessions,config,tools exigem auth; paridade com o 44623 do gateway do host. Parecer SEC fase 0.
 hermes-gateway-naoteesquece:painel-local-loopback
+
+# Falso positivo "Command Injection" em repositorio.ts:62 (linha antiga, nunca auditada até 29/12/2026): é o db.exec do SQLite
+# local do navegador (WASM/OPFS) rodando as migrações embutidas no código, com versão numérica; não é shell e não recebe texto de fora.
+# Risco aceito pelo dono em 29/12/2026. O ignorar vale para todo arquivo com esse nome (o scanner informa só o nome, e não aceita linha); hoje existe um só, apps/frontend/src/lib/sync/repositorio.ts: reavaliar ao mexer nele.
+repositorio.ts
