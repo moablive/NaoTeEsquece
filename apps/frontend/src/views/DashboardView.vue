@@ -292,11 +292,18 @@
             v-for="mode in viewModes"
             :key="mode.id"
             @click="viewMode = mode.id"
-            class="w-8 h-8 grid place-items-center rounded-full transition-colors"
-            :class="viewMode === mode.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/5'"
+            class="group h-8 min-w-8 px-2 flex items-center justify-center rounded-full transition-colors"
+            :class="viewMode === mode.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/10'"
             :title="mode.label"
+            :aria-label="mode.curto"
+            :aria-current="viewMode === mode.id ? 'page' : undefined"
           >
-            <component :is="mode.icon" class="w-4 h-4" />
+            <component :is="mode.icon" class="w-4 h-4 shrink-0" />
+            <!-- O nome aparece no módulo ativo e ao passar o mouse nos outros. -->
+            <span
+              class="overflow-hidden whitespace-nowrap text-[12px] font-medium transition-all duration-200"
+              :class="viewMode === mode.id ? 'max-w-[72px] ml-1.5 opacity-100' : 'max-w-0 ml-0 opacity-0 group-hover:max-w-[72px] group-hover:ml-1.5 group-hover:opacity-100 group-focus-visible:max-w-[72px] group-focus-visible:ml-1.5 group-focus-visible:opacity-100'"
+            >{{ mode.curto }}</span>
           </button>
         </div>
       </div>
@@ -801,9 +808,9 @@ const viewMode = ref<ViewMode>(lerPainelDaSessao() ?? lerPainelInicial());
 watch(viewMode, (v) => gravarPainelDaSessao(v));
 import BuscaPilula from '../components/BuscaPilula.vue';
 const todasAsVisoes: { id: ViewMode; curto: string; label: string; icon: any }[] = [
-  { id: 'list', curto: 'Todo', label: 'Todo (⌥+⇧1)', icon: QueueListIcon },
-  { id: 'calendar', curto: 'Agenda', label: 'Calendário (⌥+⇧2)', icon: CalendarDaysIcon },
-  { id: 'kanban', curto: 'Kanban', label: 'Kanban (⌥+⇧3)', icon: ViewColumnsIcon },
+  { id: 'list', curto: 'Tarefas', label: 'Tarefas (⌥+⇧1)', icon: QueueListIcon },
+  { id: 'kanban', curto: 'Kanban', label: 'Kanban (⌥+⇧2)', icon: ViewColumnsIcon },
+  { id: 'calendar', curto: 'Agenda', label: 'Calendário (⌥+⇧3)', icon: CalendarDaysIcon },
   { id: 'notes', curto: 'Notas', label: 'Notas (⌥+⇧4)', icon: DocumentTextIcon },
   { id: 'mail', curto: 'E-mail', label: 'E-mail (⌥+⇧5)', icon: EnvelopeIcon },
   { id: 'money', curto: 'Money', label: 'Money (⌥+⇧6)', icon: CurrencyDollarIcon },
@@ -1175,7 +1182,7 @@ function onTaskDragEnd() {
 }
 
 // Atalhos de visualização: 
-// ⌥+⇧+1 Lista, 2 Calendário, 3 Kanban, 4 Notas, 5 E-mail, 6 Dinheiro (e Ctrl+⇧+número, como antes)
+// ⌥+⇧+1 Tarefas, 2 Kanban, 3 Calendário, 4 Notas, 5 E-mail, 6 Dinheiro (e Ctrl+⇧+número, como antes)
 function onViewShortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
     // Na visão Notas o ⌘N é de lá (nova página); na Dinheiro não há nova tarefa.
@@ -1193,7 +1200,7 @@ function onViewShortcut(e: KeyboardEvent) {
   const mod = e.shiftKey && !e.metaKey && ((e.altKey && !e.ctrlKey) || (e.ctrlKey && !e.altKey));
   if (!mod) return;
 
-  const map: Record<string, ViewMode> = { Digit1: 'list', Digit2: 'calendar', Digit3: 'kanban', Digit4: 'notes', Digit5: 'mail', Digit6: 'money' };
+  const map: Record<string, ViewMode> = { Digit1: 'list', Digit2: 'kanban', Digit3: 'calendar', Digit4: 'notes', Digit5: 'mail', Digit6: 'money' };
   const mode = map[e.code];
   if (!mode || !viewModes.value.some((v) => v.id === mode)) return;
   e.preventDefault();
