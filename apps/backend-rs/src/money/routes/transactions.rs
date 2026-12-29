@@ -42,6 +42,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(listar_rota).post(criar))
         .route("/ai-parse", post(ai_parse))
+        .route("/ai-warmup", post(ai_warmup))
         .route("/parse-statement", post(parse_statement))
         .route("/bulk", post(criar_lote))
         .route("/bulk-delete", post(remover_lote))
@@ -572,6 +573,27 @@ fn nome_minusculo(v: &Value) -> AppResult<Option<String>> {
             "toLowerCase em valor que não é texto"
         ))),
     }
+}
+
+/// Carrega o modelo de visão na GPU antes da primeira leitura de comprovante (sem prompt, só `keep_alive`).
+/// Roda em segundo plano e responde na hora; falha do Ollama não é erro para o usuário.
+async fn ai_warmup(State(st): State<AppState>, _user: AuthUser) -> StatusCode {
+    let modelo = crate::money::config::get().ollama_model.clone();
+    let url = format!("{}/api/generate", st.config.ollama_url);
+    let http = st.http.clone();
+    tokio::spawn(async move {
+        let corpo = json!({ "model": modelo, "keep_alive": "30m" });
+        let r = http
+            .post(url)
+            .timeout(std::time::Duration::from_secs(120))
+            .json(&corpo)
+            .send()
+            .await;
+        if let Err(e) = r {
+            tracing::warn!(erro = %e, "pré-carga do modelo de visão falhou");
+        }
+    });
+    StatusCode::ACCEPTED
 }
 
 async fn ai_parse(

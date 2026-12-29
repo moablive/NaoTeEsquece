@@ -37,6 +37,8 @@ const empresaSelecionada = computed<string>({
 });
 const receiptFile = ref<File | null>(null);
 const removeExistingReceipt = ref(false);
+// Resumo da leitura do comprovante por IA; declarado aqui porque `reset()` (chamado no setup) o limpa.
+const aiNote = ref<string | null>(null);
 
 const categories = ref<Category[]>([]);
 const accounts = ref<Account[]>([]);
@@ -117,6 +119,8 @@ watch(
       ]);
       empresasStore.fetchEmpresas().catch(() => {});
       maybeDefaultControle();
+      // Esquenta o modelo de visão enquanto o usuário preenche: a primeira leitura não espera o carregamento na GPU.
+      if (!props.transaction) api.post('/transactions/ai-warmup').catch(() => {});
     } catch {
       error.value = 'Não foi possível carregar categorias e contas.';
     }
@@ -171,6 +175,7 @@ function reset() {
   }
   
   removeExistingReceipt.value = false;
+  aiNote.value = null;
   error.value = null;
 }
 
@@ -237,7 +242,6 @@ async function submit() {
 // Leitura do comprovante por IA: preenche só o que o usuário ainda não digitou
 // (a data é sempre trocada, pois o padrão é "agora"). A IA apenas sugere.
 const analyzing = ref(false);
-const aiNote = ref<string | null>(null);
 const canAnalyze = computed(() => !!receiptFile.value?.type.startsWith('image/'));
 
 async function analyzeReceipt() {
@@ -438,13 +442,12 @@ function onFileChange(e: Event) {
             class="text-xs px-3 py-1.5 rounded-lg bg-m-surface-overlay text-m-fg hover:opacity-80 disabled:opacity-40 whitespace-nowrap"
             @click="analyzeReceipt"
           >
-            {{ analyzing ? 'Analisando…' : '✨ Analisar comprovante' }}
+            {{ analyzing ? 'Analisando… (até 30 s)' : '✨ Analisar comprovante' }}
           </button>
           <button type="button" @click="receiptFile = null; aiNote = null" class="text-xs text-m-expense hover:underline whitespace-nowrap">
             Remover
           </button>
         </div>
-        <p v-if="aiNote" class="text-xs text-m-muted mt-1">{{ aiNote }}</p>
 
         <input
           v-else
@@ -455,6 +458,7 @@ function onFileChange(e: Event) {
           @change="onFileChange"
         />
         
+        <p v-if="aiNote" class="text-xs text-m-muted mt-1">{{ aiNote }}</p>
         <p v-if="removeExistingReceipt && !receiptFile" class="text-xs text-m-muted mt-1">O comprovante atual será removido ao salvar.</p>
         <p v-if="isCashAccount && type === 'expense' && status === 'paid'" class="text-xs text-m-muted mt-1">Pago em dinheiro: comprovante opcional.</p>
         <p v-else-if="isControleCategory && type === 'expense'" class="text-xs text-m-muted mt-1">Categoria Controle: comprovante opcional. Ao trocar para a categoria definitiva, o comprovante passa a ser exigido.</p>
