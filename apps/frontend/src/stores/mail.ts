@@ -45,9 +45,23 @@ export const useMailStore = defineStore('mail', {
     loadingSuggestions: false,
     loadError: '',
     loaded: false,
+    /** Ordem das caixas editada em Ajustes e ainda não salva (null = sem edição). */
+    ordemRascunho: null as string[] | null,
   }),
   getters: {
     pendingCount: (s) => s.suggestions.filter((x) => x.status === 'pending').length,
+    /** Caixas na ordem do rascunho; caixa nova entra no fim e caixa removida sai. */
+    contasOrdenadas(s): MailAccountDto[] {
+      if (!s.ordemRascunho) return s.accounts;
+      const porId = new Map(s.accounts.map((a) => [a.id, a]));
+      const doRascunho = s.ordemRascunho.map((id) => porId.get(id)).filter((a): a is MailAccountDto => !!a);
+      const fora = s.accounts.filter((a) => !s.ordemRascunho!.includes(a.id));
+      return [...doRascunho, ...fora];
+    },
+    ordemPendente(): boolean {
+      if (!this.ordemRascunho) return false;
+      return this.contasOrdenadas.some((a, i) => a.id !== this.accounts[i]?.id);
+    },
   },
   actions: {
     messageQuery(before?: string): string {
@@ -191,6 +205,23 @@ export const useMailStore = defineStore('mail', {
       return acc;
     },
     /** Grava a ordem das caixas (lista completa de ids). Atualiza na hora e desfaz se o servidor recusar. */
+    moverRascunho(id: string, delta: -1 | 1) {
+      const ids = this.contasOrdenadas.map((a) => a.id);
+      const i = ids.indexOf(id);
+      const j = i + delta;
+      if (i < 0 || j < 0 || j >= ids.length) return;
+      ids.splice(i, 1);
+      ids.splice(j, 0, id);
+      this.ordemRascunho = ids;
+    },
+    descartarRascunho() {
+      this.ordemRascunho = null;
+    },
+    async salvarRascunho() {
+      if (!this.ordemRascunho) return;
+      await this.reorderAccounts(this.contasOrdenadas.map((a) => a.id));
+      this.ordemRascunho = null;
+    },
     async reorderAccounts(ids: string[]) {
       const antes = this.accounts;
       const porId = new Map(antes.map((a) => [a.id, a]));

@@ -7,7 +7,7 @@
         :key="t.id"
         class="px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors whitespace-nowrap flex items-center gap-1.5"
         :class="tab === t.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg-hover)]'"
-        @click="tab = t.id"
+        @click="irParaAba(t.id)"
       >
         <component :is="t.icon" class="w-4 h-4" />
         {{ t.label }}
@@ -38,11 +38,17 @@ import EmailCaixa from '@/components/email/EmailCaixa.vue';
 import EmailConfig from '@/components/email/EmailConfig.vue';
 import EmailPropostas from '@/components/email/EmailPropostas.vue';
 import { useMailStore } from '@/stores/mail';
+import { useSairDaOrdem } from '@/composables/useSairDaOrdem';
 
 type Tab = 'caixa' | 'propostas' | 'config';
 
 const mail = useMailStore();
 const tab = ref<Tab>('caixa');
+const podeSairDaOrdem = useSairDaOrdem();
+async function irParaAba(id: Tab) {
+  if (tab.value === 'config' && id !== 'config' && !(await podeSairDaOrdem())) return;
+  tab.value = id;
+}
 const tabs: { id: Tab; label: string; icon: Component }[] = [
   { id: 'caixa', label: 'Caixa de entrada', icon: InboxIcon },
   { id: 'propostas', label: 'Propostas de tarefa', icon: SparklesIcon },

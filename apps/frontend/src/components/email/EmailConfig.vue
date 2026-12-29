@@ -91,34 +91,46 @@
       </p>
 
       <p v-if="mail.accounts.length > 1" class="text-[12px] text-[var(--muted)] mb-2">
-        Ordem das caixas: use as setas para cima e para baixo; cada clique já salva. A lista do e-mail segue esta ordem.
+        Ordem das caixas: use as setas para cima e para baixo e depois clique em Salvar ordem. A lista do e-mail segue esta ordem.
       </p>
       <p v-if="orderError" class="text-[12px] text-[#ff3b30] mb-2">{{ orderError }}</p>
+      <div v-if="mail.ordemPendente" class="flex items-center justify-between gap-3 rounded-xl bg-[var(--accent)]/10 border border-[var(--accent)]/40 px-3 py-2 mb-2">
+        <span class="text-[13px] text-[var(--text)]">Ordem alterada, ainda não salva.</span>
+        <div class="flex gap-2 shrink-0">
+          <button type="button" class="btn-sec" :disabled="salvandoOrdem" @click="mail.descartarRascunho()">Desfazer</button>
+          <button
+            type="button"
+            class="px-3 py-1.5 text-[13px] font-medium text-white bg-[var(--accent)] hover:opacity-90 rounded-xl disabled:opacity-60"
+            :disabled="salvandoOrdem"
+            @click="saveOrder()"
+          >{{ salvandoOrdem ? 'Salvando…' : 'Salvar ordem' }}</button>
+        </div>
+      </div>
       <ul class="space-y-2">
         <li
-          v-for="(a, i) in mail.accounts"
+          v-for="(a, i) in mail.contasOrdenadas"
           :key="a.id"
           class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-soft)] p-4"
         >
           <div class="flex items-center gap-3">
-            <div v-if="mail.accounts.length > 1" class="flex flex-col shrink-0 -ml-1">
+            <div v-if="mail.contasOrdenadas.length > 1" class="flex flex-col shrink-0 -ml-1">
               <button
                 type="button"
                 class="p-0.5 rounded text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg-hover)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]"
                 :disabled="i === 0"
                 title="Subir caixa"
                 aria-label="Subir caixa"
-                @click="move(a.id, -1)"
+                @click="mail.moverRascunho(a.id, -1)"
               >
                 <ChevronUpIcon class="w-4 h-4" />
               </button>
               <button
                 type="button"
                 class="p-0.5 rounded text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--bg-hover)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]"
-                :disabled="i === mail.accounts.length - 1"
+                :disabled="i === mail.contasOrdenadas.length - 1"
                 title="Descer caixa"
                 aria-label="Descer caixa"
-                @click="move(a.id, 1)"
+                @click="mail.moverRascunho(a.id, 1)"
               >
                 <ChevronDownIcon class="w-4 h-4" />
               </button>
@@ -346,23 +358,18 @@ async function addAccount() {
 // ── Ordem das caixas ─────────────────────────────────────────────────
 const orderError = ref('');
 
-async function saveOrder(ids: string[]) {
+const salvandoOrdem = ref(false);
+
+async function saveOrder() {
   orderError.value = '';
+  salvandoOrdem.value = true;
   try {
-    await mail.reorderAccounts(ids);
+    await mail.salvarRascunho();
   } catch (e) {
     orderError.value = mailErrorText(e, 'Não consegui salvar a ordem.');
+  } finally {
+    salvandoOrdem.value = false;
   }
-}
-
-function move(id: string, delta: -1 | 1) {
-  const ids = mail.accounts.map((a) => a.id);
-  const i = ids.indexOf(id);
-  const j = i + delta;
-  if (j < 0 || j >= ids.length) return;
-  ids.splice(i, 1);
-  ids.splice(j, 0, id);
-  void saveOrder(ids);
 }
 
 async function toggle(a: MailAccountDto, enabled: boolean) {

@@ -291,7 +291,7 @@
           <button
             v-for="mode in viewModes"
             :key="mode.id"
-            @click="viewMode = mode.id"
+            @click="trocarVisao(mode.id)"
             class="group h-8 min-w-8 px-2 flex items-center justify-center rounded-full transition-colors"
             :class="viewMode === mode.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/10'"
             :title="mode.label"
@@ -464,7 +464,7 @@
         class="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 pt-2 pb-1.5 transition-colors"
         :class="viewMode === mode.id ? 'text-[var(--accent)]' : 'text-[var(--muted)]'"
         :aria-current="viewMode === mode.id ? 'page' : undefined"
-        @click="viewMode = mode.id"
+        @click="trocarVisao(mode.id)"
       >
         <component :is="mode.icon" class="w-6 h-6" />
         <span class="text-[10px] font-medium leading-none truncate max-w-full px-0.5">{{ mode.curto }}</span>
@@ -806,7 +806,14 @@ type ViewMode = 'list' | 'calendar' | 'kanban' | 'notes' | 'mail' | 'money';
 // Reload volta para a aba em que a pessoa estava; o painel inicial só vale com o app fechado.
 const viewMode = ref<ViewMode>(lerPainelDaSessao() ?? lerPainelInicial());
 watch(viewMode, (v) => gravarPainelDaSessao(v));
+// Sair do e-mail com a ordem das caixas mexida e não salva abre a pergunta "Salvar modificações?".
+const podeSairDaOrdem = useSairDaOrdem();
+async function trocarVisao(id: ViewMode) {
+  if (viewMode.value === 'mail' && id !== 'mail' && !(await podeSairDaOrdem())) return;
+  viewMode.value = id;
+}
 import BuscaPilula from '../components/BuscaPilula.vue';
+import { useSairDaOrdem } from '@/composables/useSairDaOrdem';
 const todasAsVisoes: { id: ViewMode; curto: string; label: string; icon: any }[] = [
   { id: 'list', curto: 'Tarefas', label: 'Tarefas (⌥+⇧1)', icon: QueueListIcon },
   { id: 'kanban', curto: 'Kanban', label: 'Kanban (⌥+⇧2)', icon: ViewColumnsIcon },
@@ -1205,7 +1212,7 @@ function onViewShortcut(e: KeyboardEvent) {
   if (!mode || !viewModes.value.some((v) => v.id === mode)) return;
   e.preventDefault();
   e.stopPropagation();
-  viewMode.value = mode;
+  void trocarVisao(mode);
 }
 
 // ── Atualização automática ──────────────────────────────────────────
