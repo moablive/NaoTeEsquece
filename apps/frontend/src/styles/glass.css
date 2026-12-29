@@ -184,6 +184,15 @@ html.glass .fixed.inset-0 > [class*='bg-[var(--bg-card)]'] {
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
 }
+/* Popovers soltos (menu de workspaces, seletor de ícones, menu "Mais"): são `fixed` sem o overlay `inset-0` como pai,
+   então a regra do modal não os pega. Com o --bg-card translúcido do vidro o texto de trás aparecia por cima. */
+html.glass .fixed[class*='z-['][class*='bg-[var(--bg-card)]'] {
+  background: var(--glass-tint-deep) !important;
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
 /* Folha de baixo no celular mantém os cantos retos embaixo. */
 html.glass .modal-panel,
 html.glass .mny-modal-panel {
@@ -365,7 +374,8 @@ html.glass .kpi:nth-child(4) [class*='text-m-expense'] {
   html.glass .glass-dock,
   html.glass .modal-panel,
   html.glass .mny-modal-panel,
-  html.glass .fixed.inset-0 > [class*='bg-[var(--bg-card)]'] {
+  html.glass .fixed.inset-0 > [class*='bg-[var(--bg-card)]'],
+  html.glass .fixed[class*='z-['][class*='bg-[var(--bg-card)]'] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
