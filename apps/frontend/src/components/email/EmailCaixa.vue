@@ -634,7 +634,8 @@ const documentoHtml = computed(() => {
         const claro = document.documentElement.classList.contains('light');
         const texto = corDoTema('--text', claro ? '#1c1c1e' : '#ffffff');
         const destaque = corDoTema('--accent', '#0a7aff');
-        return `:root{color-scheme:${claro ? 'light' : 'dark'}}html,body{background:transparent}body{${base};color:${texto}}a{color:${destaque}}blockquote{margin:0 0 0 .8ex;padding-left:1ex;border-left:2px solid ${corDoTema('--muted', '#8e8e93')}}img{max-width:100%;height:auto}table{max-width:100%}`;
+        // Sem `color-scheme` no quadro: se ele difere do da página, o navegador pinta o fundo opaco e o tema some.
+        return `html,body{background:transparent}body{${base};color:${texto}}a{color:${destaque}}blockquote{margin:0 0 0 .8ex;padding-left:1ex;border-left:2px solid ${corDoTema('--muted', '#8e8e93')}}img{max-width:100%;height:auto}table{max-width:100%}`;
       })()
     : `html{background:#fff}body{${base};background:#fff;color:#1c1c1e}img{max-width:100%;height:auto}table{max-width:100%}a{color:#0a64d6}`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><base target="_blank"><style>${estilo}</style></head><body>${mail.activeMessage?.bodyHtml ?? ''}</body></html>`;
