@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { useMailStore } from '@/stores/mail';
 import { useNotesStore } from '@/stores/notes';
 import { useTasksStore } from '@/stores/tasks';
-import type { MailAccountDto } from '@/types/mail';
+import type { MailAccountDto, MailMessageSummaryDto } from '@/types/mail';
 import type { FolderDto, NoteDto, WorkspaceDto } from '@/types/notes';
 import type { TaskDto, TaskGroupDto } from '@/models';
 import type { Colecao, Doc } from './tipos';
@@ -47,9 +47,17 @@ export async function atualizarStores(t: Tocados): Promise<void> {
       const s = useMailStore();
       if (s.loaded) {
         if (t.mail_accounts) s.accounts = await api.get<MailAccountDto[]>('/mail/accounts');
-        // Quem já rolou a lista além da primeira página não perde o lugar.
-        if (t.mail_messages && s.messages.length <= PAGINA_EMAIL) {
-          s.messages = await api.get(`/mail/messages?${s.messageQuery()}`);
+        if (t.mail_messages) {
+          const recentes = await api.get<MailMessageSummaryDto[]>(`/mail/messages?${s.messageQuery()}`);
+          if (s.messages.length <= PAGINA_EMAIL) {
+            s.messages = recentes;
+          } else {
+            // Quem já rolou a lista além da primeira página não perde o lugar: os novos entram no topo
+            // e os já carregados ganham o estado atual (lido, pasta, categoria).
+            const atuais = new Map(recentes.map((m) => [m.id, m]));
+            const conhecidos = new Set(s.messages.map((m) => m.id));
+            s.messages = [...recentes.filter((m) => !conhecidos.has(m.id)), ...s.messages.map((m) => atuais.get(m.id) ?? m)];
+          }
         }
       }
     }
