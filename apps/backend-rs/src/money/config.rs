@@ -17,6 +17,10 @@ pub struct MoneyConfig {
     pub enforce_consumer_consent: bool,
     pub ollama_model: String,
     pub ollama_text_model: String,
+    /// Chave da API do Gemini (leitura de comprovante na nuvem). Sem ela, vale o Ollama local.
+    pub gemini_api_key: Option<String>,
+    pub gemini_model: String,
+    pub gemini_model_reserva: String,
 }
 
 fn opt(nome: &str) -> Option<String> {
@@ -42,6 +46,9 @@ impl MoneyConfig {
             enforce_consumer_consent: bool_env("ENFORCE_CONSUMER_CONSENT", false),
             ollama_model: opt("OLLAMA_MODEL").unwrap_or_else(|| "qwen2.5vl:7b".into()),
             ollama_text_model: opt("OLLAMA_TEXT_MODEL").unwrap_or_else(|| "qwen2.5vl:7b".into()),
+            gemini_api_key: opt("GEMINI_API_KEY"),
+            gemini_model: opt("GEMINI_MODEL").unwrap_or_else(|| "gemini-2.5-flash-lite".into()),
+            gemini_model_reserva: opt("GEMINI_MODEL_RESERVA").unwrap_or_else(|| "gemini-2.5-flash".into()),
         }
     }
 }

@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 use crate::{
     money::auth::{auth_or_consumer, AuthUser},
+    money::comprovante_ia,
     money::error::{AppError, AppResult},
     money::routes::empresas::garantir_empresa_do_dono,
     money::services::{
@@ -488,7 +489,7 @@ fn texto_js(v: &Value) -> String {
     }
 }
 
-fn prompt_ai_parse(texto: Option<&Value>, imagem: bool, contas: &str, categorias: &str) -> String {
+pub(crate) fn prompt_ai_parse(texto: Option<&Value>, imagem: bool, contas: &str, categorias: &str) -> String {
     // Fuso de São Paulo = UTC-3 fixo (sem horário de verão desde 2019).
     let agora = Utc::now();
     let local = agora - Duration::hours(3);
@@ -578,6 +579,10 @@ fn nome_minusculo(v: &Value) -> AppResult<Option<String>> {
 /// Carrega o modelo de visão na GPU antes da primeira leitura de comprovante (sem prompt, só `keep_alive`).
 /// Roda em segundo plano e responde na hora; falha do Ollama não é erro para o usuário.
 async fn ai_warmup(State(st): State<AppState>, _user: AuthUser) -> StatusCode {
+    // Com a chave do Gemini a leitura é na nuvem: não há o que carregar na GPU.
+    if crate::money::config::get().gemini_api_key.is_some() {
+        return StatusCode::ACCEPTED;
+    }
     let modelo = crate::money::config::get().ollama_model.clone();
     let url = format!("{}/api/generate", st.config.ollama_url);
     let http = st.http.clone();
@@ -596,6 +601,36 @@ async fn ai_warmup(State(st): State<AppState>, _user: AuthUser) -> StatusCode {
     StatusCode::ACCEPTED
 }
 
+/// Escolhe o que mandar ao Gemini: imagem, texto do PDF digital ou o PDF escaneado inteiro.
+async fn entrada_do_comprovante(
+    imagem: Option<&Value>,
+    mime_informado: Option<&str>,
+    pdf: Option<&str>,
+) -> AppResult<comprovante_ia::Entrada> {
+    if let Some(b64) = pdf {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(b64.trim())
+            .map_err(|_| AppError::code(StatusCode::BAD_REQUEST, "invalid_pdf"))?;
+        if !bytes.starts_with(b"%PDF") {
+            return Err(AppError::code(StatusCode::BAD_REQUEST, "invalid_pdf"));
+        }
+        return Ok(match comprovante_ia::texto_do_pdf(bytes).await {
+            Some(texto) => comprovante_ia::Entrada::Texto(texto),
+            None => comprovante_ia::Entrada::Pdf { base64: b64.trim().to_string() },
+        });
+    }
+    let bruto = texto_js(imagem.unwrap_or(&Value::Null));
+    // Aceita `data:image/...;base64,`; sem cabeçalho vale o `imageMime` do cliente (padrão JPEG).
+    let (mime, dados) = match bruto.strip_prefix("data:").and_then(|r| r.split_once(";base64,")) {
+        Some((m, d)) => (m.to_string(), d.to_string()),
+        None => (mime_informado.unwrap_or("image/jpeg").to_string(), bruto),
+    };
+    if !matches!(mime.as_str(), "image/jpeg" | "image/png" | "image/webp" | "image/heic" | "image/heif") {
+        return Err(AppError::code(StatusCode::BAD_REQUEST, "unsupported_image_type"));
+    }
+    Ok(comprovante_ia::Entrada::Imagem { mime, base64: dados })
+}
+
 async fn ai_parse(
     State(st): State<AppState>,
     user: AuthUser,
@@ -603,7 +638,8 @@ async fn ai_parse(
 ) -> AppResult<Json<Value>> {
     let texto = corpo.get("text");
     let imagem = corpo.get("imageBase64").filter(|v| verdadeiro(v));
-    if !texto.map(verdadeiro).unwrap_or(false) && imagem.is_none() {
+    let pdf = corpo.get("pdfBase64").and_then(Value::as_str).filter(|s| !s.is_empty());
+    if !texto.map(verdadeiro).unwrap_or(false) && imagem.is_none() && pdf.is_none() {
         return Err(AppError::code(
             StatusCode::BAD_REQUEST,
             "Text or image is required",
@@ -625,20 +661,31 @@ async fn ai_parse(
             .collect::<Vec<_>>()
             .join(", ")
     };
-    let prompt = prompt_ai_parse(
-        texto,
-        imagem.is_some(),
-        &junta(&contas),
-        &junta(&categorias),
-    );
-    // Imagem (OCR de comprovante) usa o modelo de visão; texto usa o de texto.
-    let modelo = if imagem.is_some() {
-        &crate::money::config::get().ollama_model
-    } else {
-        &crate::money::config::get().ollama_text_model
+    let cfg = crate::money::config::get();
+    let eh_comprovante = imagem.is_some() || pdf.is_some();
+    let prompt = prompt_ai_parse(texto, eh_comprovante, &junta(&contas), &junta(&categorias));
+    let parsed = match (&cfg.gemini_api_key, eh_comprovante) {
+        // Comprovante com chave do Gemini: nuvem, sem usar a GPU do servidor.
+        (Some(chave), true) => {
+            let entrada = entrada_do_comprovante(imagem, corpo.get("imageMime").and_then(Value::as_str), pdf).await?;
+            let modelos = comprovante_ia::Modelos {
+                chave,
+                principal: &cfg.gemini_model,
+                reserva: &cfg.gemini_model_reserva,
+            };
+            comprovante_ia::ler(&st.http, &modelos, &prompt, &entrada).await?
+        }
+        (None, true) if pdf.is_some() => {
+            return Err(AppError::code(StatusCode::BAD_REQUEST, "pdf_requires_gemini"))
+        }
+        // Imagem sem chave (volta ao Ollama) e texto livre do bot (sempre local).
+        _ => {
+            // Imagem (OCR de comprovante) usa o modelo de visão; texto usa o de texto.
+            let modelo = if imagem.is_some() { &cfg.ollama_model } else { &cfg.ollama_text_model };
+            let img = imagem.map(texto_js);
+            gerar(&st, modelo, &prompt, img.as_deref()).await?
+        }
     };
-    let img = imagem.map(texto_js);
-    let parsed = gerar(&st, modelo, &prompt, img.as_deref()).await?;
 
     let achar = |lista: &[(Uuid, String)], alvo: Option<String>| {
         alvo.and_then(|a| {

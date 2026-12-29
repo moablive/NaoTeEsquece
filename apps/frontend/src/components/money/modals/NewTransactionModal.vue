@@ -242,7 +242,10 @@ async function submit() {
 // Leitura do comprovante por IA: preenche só o que o usuário ainda não digitou
 // (a data é sempre trocada, pois o padrão é "agora"). A IA apenas sugere.
 const analyzing = ref(false);
-const canAnalyze = computed(() => !!receiptFile.value?.type.startsWith('image/'));
+const canAnalyze = computed(() => {
+  const t = receiptFile.value?.type ?? '';
+  return t.startsWith('image/') || t === 'application/pdf';
+});
 
 async function analyzeReceipt() {
   const file = receiptFile.value;
@@ -251,7 +254,8 @@ async function analyzeReceipt() {
   error.value = null;
   aiNote.value = null;
   try {
-    const { base64 } = await fileToBase64(file);
+    const { base64, mimeType } = await fileToBase64(file);
+    const corpo = mimeType === 'application/pdf' ? { pdfBase64: base64 } : { imageBase64: base64, imageMime: mimeType };
     const r = await api.post<{
       description?: string;
       amount?: number | string | null;
@@ -259,7 +263,7 @@ async function analyzeReceipt() {
       categoryId?: string | null;
       accountId?: string | null;
       occurredAt?: string;
-    }>('/transactions/ai-parse', { imageBase64: base64 });
+    }>('/transactions/ai-parse', corpo);
     const preenchidos: string[] = [];
     if (r.type && r.type !== type.value) {
       type.value = r.type;
@@ -438,7 +442,7 @@ function onFileChange(e: Event) {
             v-if="!transaction"
             type="button"
             :disabled="!canAnalyze || analyzing"
-            :title="canAnalyze ? 'Ler o comprovante e preencher o formulário' : 'A leitura por IA só funciona com imagem (PNG/JPG/WEBP)'"
+            :title="canAnalyze ? 'Ler o comprovante e preencher o formulário' : 'A leitura por IA funciona com imagem (PNG/JPG/WEBP) ou PDF'"
             class="text-xs px-3 py-1.5 rounded-lg bg-m-surface-overlay text-m-fg hover:opacity-80 disabled:opacity-40 whitespace-nowrap"
             @click="analyzeReceipt"
           >

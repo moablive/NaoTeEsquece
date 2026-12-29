@@ -40,6 +40,7 @@ ammonia = "4"
 anyhow = "1"
 hex = "0.4"
 argon2 = "0.5"
+pdf-extract = "0.12.1"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

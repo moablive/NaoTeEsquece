@@ -6,6 +6,7 @@
 //! - tabelas `money_*` no banco do TodoAPP (migrações 0010 em diante).
 
 pub mod auth;
+pub mod comprovante_ia;
 pub mod config;
 pub mod error;
 pub mod routes;
