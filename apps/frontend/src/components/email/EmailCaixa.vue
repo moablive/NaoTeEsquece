@@ -347,14 +347,15 @@
           </div>
         </header>
         <!-- O HTML roda num quadro sem scripts e sem acesso à página (sandbox), com CSP que bloqueia rede; links abrem em outra aba. -->
-        <div v-if="mail.activeMessage.bodyHtml && !soTexto" class="flex-1 min-h-0 bg-white rounded-b-xl overflow-hidden">
+        <div v-if="mail.activeMessage.bodyHtml && !soTexto" class="flex-1 min-h-0 rounded-b-xl overflow-hidden" :class="quadroNoTema ? '' : 'bg-white'">
           <iframe
             :key="mail.activeMessage.id"
             :srcdoc="documentoHtml"
             sandbox="allow-popups allow-popups-to-escape-sandbox"
             referrerpolicy="no-referrer"
             title="Mensagem"
-            class="w-full h-full border-0 bg-white"
+            class="w-full h-full border-0"
+            :class="quadroNoTema ? 'bg-transparent' : 'bg-white'"
           ></iframe>
         </div>
         <!-- Texto puro: {{ }} escapa tudo e whitespace-pre-wrap preserva as quebras (nunca innerHTML). -->
@@ -367,14 +368,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon, NoSymbolIcon, ArrowPathIcon } from '@heroicons/vue/24/outline';
 import BuscaPilula from '../BuscaPilula.vue';
 import ProvedorLogo from '@/components/email/ProvedorLogo.vue';
 import { mailErrorText, useMailStore } from '@/stores/mail';
 import type { MailCategory, MailFolderDto, MailMessageSummaryDto } from '@/types/mail';
 import { useConfirmDialog } from '@/composables/useConfirmDialog';
-import { CATEGORY_CLASS, CATEGORY_LABEL, folderDepth, folderLabel, folderPath, longDate, senderName, shortDate } from '@/components/email/mailFormat';
+import { CATEGORY_CLASS, CATEGORY_LABEL, folderLabel, folderPath, longDate, senderName, shortDate } from '@/components/email/mailFormat';
 
 const emit = defineEmits<{ (e: 'open-config'): void; (e: 'open-suggestions'): void }>();
 
@@ -603,10 +604,40 @@ function definirModo(texto: boolean) {
   soTexto.value = texto;
   gravarFlag('mail.soTexto', texto);
 }
+// Mensagem sem cores próprias (resposta simples, texto) usa as cores do tema do app; a que traz o próprio visual
+// (newsletter, marketing) continua no papel branco, senão o texto dela some no fundo escuro.
+const TEM_COR_PROPRIA = /(^|[;\s"'{])(color|background(-color|-image)?)\s*:|\b(bgcolor|background)\s*=|<font[^>]*\scolor\s*=/i;
+const quadroNoTema = computed(() => !TEM_COR_PROPRIA.test(mail.activeMessage?.bodyHtml ?? ''));
+
+// O tema troca classe e estilo da raiz da página: este contador faz o documento do quadro ser refeito.
+const temaVersao = ref(0);
+let observadorTema: MutationObserver | null = null;
+onMounted(() => {
+  observadorTema = new MutationObserver(() => { temaVersao.value += 1; });
+  observadorTema.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+});
+onBeforeUnmount(() => observadorTema?.disconnect());
+
+const COR_SEGURA = /^[#a-zA-Z0-9(),.%\s-]+$/;
+function corDoTema(nome: string, padrao: string): string {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+  return v && COR_SEGURA.test(v) ? v : padrao;
+}
+
 // CSP do quadro: nada de rede (scripts, fontes, quadros, formulários); imagens remotas sempre liberadas (pedido do dono, 04/12/2026).
 const documentoHtml = computed(() => {
+  void temaVersao.value;
   const csp = "default-src 'none'; style-src 'unsafe-inline'; img-src https: http: data:";
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><base target="_blank"><style>html{background:#fff}body{margin:0;padding:16px;background:#fff;color:#1c1c1e;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;word-wrap:break-word;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}a{color:#0a64d6}</style></head><body>${mail.activeMessage?.bodyHtml ?? ''}</body></html>`;
+  const base = "margin:0;padding:16px;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;word-wrap:break-word;overflow-wrap:anywhere";
+  const estilo = quadroNoTema.value
+    ? (() => {
+        const claro = document.documentElement.classList.contains('light');
+        const texto = corDoTema('--text', claro ? '#1c1c1e' : '#ffffff');
+        const destaque = corDoTema('--accent', '#0a7aff');
+        return `:root{color-scheme:${claro ? 'light' : 'dark'}}html,body{background:transparent}body{${base};color:${texto}}a{color:${destaque}}blockquote{margin:0 0 0 .8ex;padding-left:1ex;border-left:2px solid ${corDoTema('--muted', '#8e8e93')}}img{max-width:100%;height:auto}table{max-width:100%}`;
+      })()
+    : `html{background:#fff}body{${base};background:#fff;color:#1c1c1e}img{max-width:100%;height:auto}table{max-width:100%}a{color:#0a64d6}`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><base target="_blank"><style>${estilo}</style></head><body>${mail.activeMessage?.bodyHtml ?? ''}</body></html>`;
 });
 
 // ── Colunas redimensionáveis (estilo Outlook): largura das pastas e da lista, guardada no navegador.
