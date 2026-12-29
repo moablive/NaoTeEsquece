@@ -410,10 +410,10 @@ async fn reconcile_window(
     Ok(())
 }
 
-async fn load_rules(state: &AppState, user_id: &str) -> Result<Vec<triage::RuleRow>, sqlx::Error> {
+async fn load_rules(state: &AppState, account_id: &str) -> Result<Vec<triage::RuleRow>, sqlx::Error> {
     let rows: Vec<(String, String, String)> =
-        sqlx::query_as("SELECT kind, match_type, pattern FROM mail_rules WHERE user_id = $1")
-            .bind(user_id)
+        sqlx::query_as("SELECT kind, match_type, pattern FROM mail_rules WHERE account_id = $1")
+            .bind(account_id)
             .fetch_all(&state.db)
             .await?;
     Ok(rows
@@ -471,14 +471,14 @@ pub async fn triage_pending(state: &AppState) -> usize {
     let mut done = 0;
     for m in rows {
         let llm_on: bool =
-            sqlx::query_scalar("SELECT llm_enabled FROM mail_settings WHERE user_id = $1")
-                .bind(&m.user_id)
+            sqlx::query_scalar("SELECT llm_enabled FROM mail_account_settings WHERE account_id = $1")
+                .bind(&m.account_id)
                 .fetch_optional(&state.db)
                 .await
                 .ok()
                 .flatten()
                 .unwrap_or(true);
-        let rules = load_rules(state, &m.user_id).await.unwrap_or_default();
+        let rules = load_rules(state, &m.account_id).await.unwrap_or_default();
         let hit = triage::match_rules(&rules, &m.from_email);
         let injecao = triage::looks_like_injection(&format!("{} {}", m.subject, m.body_text));
         // O mesmo filtro vale para as duas perguntas ao modelo: LLM ligado, remetente não ignorado

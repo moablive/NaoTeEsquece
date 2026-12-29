@@ -35,7 +35,8 @@ export const useMailStore = defineStore('mail', {
     messages: [] as MailMessageSummaryDto[],
     suggestions: [] as MailSuggestionDto[],
     rules: [] as MailRuleDto[],
-    settings: null as MailSettingsDto | null,
+    /** Ajustes de cada caixa, carregados quando a caixa é aberta em Contas e ajustes. */
+    settingsByAccount: {} as Record<string, MailSettingsDto>,
     activeMessage: null as MailMessageDto | null,
     filters: { accountId: null, folder: null, category: null, unreadOnly: false, q: '' } as MailMessageFilters,
     loadingMessages: false,
@@ -218,19 +219,19 @@ export const useMailStore = defineStore('mail', {
     async fetchRules() {
       this.rules = await api.get<MailRuleDto[]>('/mail/rules');
     },
-    async addRule(kind: MailRuleDto['kind'], matchType: MailRuleDto['matchType'], pattern: string) {
-      const rule = await api.post<MailRuleDto>('/mail/rules', { kind, matchType, pattern });
-      this.rules.push(rule);
+    async addRule(accountId: string, kind: MailRuleDto['kind'], matchType: MailRuleDto['matchType'], pattern: string) {
+      const rule = await api.post<MailRuleDto>('/mail/rules', { accountId, kind, matchType, pattern });
+      this.rules = [rule, ...this.rules.filter((r) => r.id !== rule.id)];
     },
     async removeRule(id: string) {
       await api.delete(`/mail/rules/${id}`);
       this.rules = this.rules.filter((r) => r.id !== id);
     },
-    async fetchSettings() {
-      this.settings = await api.get<MailSettingsDto>('/mail/settings');
+    async fetchSettings(accountId: string) {
+      this.settingsByAccount[accountId] = await api.get<MailSettingsDto>(`/mail/accounts/${accountId}/settings`);
     },
-    async saveSettings(patch: Partial<MailSettingsDto>) {
-      this.settings = await api.patch<MailSettingsDto>('/mail/settings', patch);
+    async saveSettings(accountId: string, patch: Partial<MailSettingsDto>) {
+      this.settingsByAccount[accountId] = await api.patch<MailSettingsDto>(`/mail/accounts/${accountId}/settings`, patch);
     },
   },
 });

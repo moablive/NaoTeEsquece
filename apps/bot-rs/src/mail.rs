@@ -169,8 +169,8 @@ async fn enviar_propostas(app: &App, chat: ChatId, propostas: &[PropostaMail]) -
 pub async fn listar(app: &App, chat: ChatId, tg: i64) -> Result<()> {
     let Some(user_id) = app.user_id(tg).await? else { return Ok(()) };
     let (propostas, total) = match (
-        app.db.propostas_de_email(&user_id, false, LIMITE_LISTA).await,
-        app.db.total_de_propostas_pendentes(&user_id, false).await,
+        app.db.propostas_de_email(&user_id, None, false, LIMITE_LISTA).await,
+        app.db.total_de_propostas_pendentes(&user_id, None, false).await,
     ) {
         (Ok(p), Ok(t)) => (p, t),
         (Err(e), _) | (_, Err(e)) => {
@@ -427,7 +427,7 @@ pub async fn todos(app: &App, chat: ChatId, tg: i64) -> Result<()> {
     Ok(())
 }
 
-/// Cron de minuto: no horário de cada usuário, um resumo por dia.
+/// Cron de minuto: no horário de cada caixa, um resumo por dia.
 pub async fn resumos(app: &App) -> Result<()> {
     let agora = crate::tempo::agora_local();
     let hhmm = crate::fmt::hora_minuto(agora);
@@ -440,10 +440,10 @@ pub async fn resumos(app: &App) -> Result<()> {
         }
         let Ok(chat) = d.telegram_id.parse::<i64>() else { continue };
         // Reivindica antes de enviar: no máximo um resumo por dia.
-        if !app.db.reivindicar_resumo_de_email(&d.user_id, hoje).await? {
+        if !app.db.reivindicar_resumo_de_email(&d.account_id, hoje).await? {
             continue;
         }
-        if let Err(e) = enviar_resumo(app, ChatId(chat), &d.user_id).await {
+        if let Err(e) = enviar_resumo(app, ChatId(chat), &d.user_id, &d.account_id).await {
             tracing::error!("[mail] falha no resumo de {}: {e:#}", d.user_id);
         } else {
             tracing::info!("📧 Resumo de e-mail enviado para {}", d.telegram_id);
@@ -452,12 +452,12 @@ pub async fn resumos(app: &App) -> Result<()> {
     Ok(())
 }
 
-async fn enviar_resumo(app: &App, chat: ChatId, user_id: &str) -> Result<()> {
-    let propostas = app.db.propostas_de_email(user_id, true, LIMITE_RESUMO).await?;
+async fn enviar_resumo(app: &App, chat: ChatId, user_id: &str, account_id: &str) -> Result<()> {
+    let propostas = app.db.propostas_de_email(user_id, Some(account_id), true, LIMITE_RESUMO).await?;
     if propostas.is_empty() {
         return Ok(());
     }
-    let total = app.db.total_de_propostas_pendentes(user_id, true).await?;
+    let total = app.db.total_de_propostas_pendentes(user_id, Some(account_id), true).await?;
     app.html(chat, &cabecalho_do_resumo(total, propostas.len())).await?;
     enviar_propostas(app, chat, &propostas).await?;
     let ids: Vec<String> = propostas.into_iter().map(|p| p.id).collect();
@@ -530,6 +530,7 @@ mod testes {
     fn destino(enabled: bool, hora: &str, ultimo: Option<NaiveDate>) -> DestinoResumoMail {
         DestinoResumoMail {
             user_id: "1".into(),
+            account_id: "3".into(),
             telegram_id: "2".into(),
             digest_enabled: enabled,
             digest_time: hora.into(),

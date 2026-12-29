@@ -67,6 +67,8 @@ pub struct EmailCompleto {
 #[derive(Debug, Clone)]
 pub struct DestinoResumoMail {
     pub user_id: String,
+    /// O resumo é por caixa: cada uma tem a sua hora e o seu liga/desliga.
+    pub account_id: String,
     pub telegram_id: String,
     pub digest_enabled: bool,
     pub digest_time: String,
@@ -116,17 +118,18 @@ fn proposta_de(r: &sqlx::postgres::PgRow) -> Result<PropostaMail> {
 impl Db {
     pub async fn destinos_de_resumo_de_email(&self) -> Result<Vec<DestinoResumoMail>> {
         let rows = sqlx::query(
-            "SELECT s.loginhub_id::text AS user_id, s.telegram_id, \
+            "SELECT s.loginhub_id::text AS user_id, a.id AS account_id, s.telegram_id, \
                     COALESCE(ms.digest_enabled, true) AS digest_enabled, \
                     COALESCE(ms.digest_time, '08:30') AS digest_time, \
                     ms.last_digest_on \
                FROM user_settings s \
-               LEFT JOIN mail_settings ms ON ms.user_id = s.loginhub_id::text \
+               JOIN mail_accounts a ON a.user_id = s.loginhub_id::text AND a.enabled \
+               LEFT JOIN mail_account_settings ms ON ms.account_id = a.id \
               WHERE s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
-                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id::text = m.user_id AND um.ativo \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id::text = s.loginhub_id::text AND um.ativo \
                             AND (um.ate IS NULL OR um.ate > now()) AND 'email' = ANY(um.modulos)) \
-                AND EXISTS (SELECT 1 FROM mail_suggestions g \
-                             WHERE g.user_id = s.loginhub_id::text AND g.status = 'pending' AND g.notified_at IS NULL)",
+                AND EXISTS (SELECT 1 FROM mail_suggestions g JOIN mail_messages gm ON gm.id = g.message_id \
+                             WHERE gm.account_id = a.id AND g.status = 'pending' AND g.notified_at IS NULL)",
         )
         .fetch_all(&self.pool)
         .await?;
@@ -134,6 +137,7 @@ impl Db {
             .map(|r| {
                 Ok(DestinoResumoMail {
                     user_id: r.try_get("user_id")?,
+                    account_id: r.try_get("account_id")?,
                     telegram_id: r.try_get("telegram_id")?,
                     digest_enabled: r.try_get("digest_enabled")?,
                     digest_time: r.try_get("digest_time")?,
@@ -145,13 +149,13 @@ impl Db {
 
     /// Reivindica o resumo do dia antes de enviar (no máximo um por dia).
     /// `false` = já foi reivindicado hoje.
-    pub async fn reivindicar_resumo_de_email(&self, user_id: &str, hoje: NaiveDate) -> Result<bool> {
+    pub async fn reivindicar_resumo_de_email(&self, account_id: &str, hoje: NaiveDate) -> Result<bool> {
         let r = sqlx::query(
-            "INSERT INTO mail_settings (user_id, last_digest_on) VALUES ($1, $2) \
-             ON CONFLICT (user_id) DO UPDATE SET last_digest_on = EXCLUDED.last_digest_on \
-              WHERE mail_settings.last_digest_on IS DISTINCT FROM EXCLUDED.last_digest_on",
+            "INSERT INTO mail_account_settings (account_id, last_digest_on) VALUES ($1, $2) \
+             ON CONFLICT (account_id) DO UPDATE SET last_digest_on = EXCLUDED.last_digest_on \
+              WHERE mail_account_settings.last_digest_on IS DISTINCT FROM EXCLUDED.last_digest_on",
         )
-        .bind(user_id)
+        .bind(account_id)
         .bind(hoje)
         .execute(&self.pool)
         .await?;
@@ -160,7 +164,7 @@ impl Db {
 
     /// Propostas pendentes, as mais confiáveis primeiro. `so_nao_avisadas` é o
     /// recorte do resumo diário; `/emails` lista todas as pendentes.
-    pub async fn propostas_de_email(&self, user_id: &str, so_nao_avisadas: bool, limite: i64) -> Result<Vec<PropostaMail>> {
+    pub async fn propostas_de_email(&self, user_id: &str, conta: Option<&str>, so_nao_avisadas: bool, limite: i64) -> Result<Vec<PropostaMail>> {
         let rows = sqlx::query(
             "SELECT g.id, g.title, g.summary, g.priority, g.confidence, g.due_at, \
                     m.from_name, m.from_email, m.subject, a.label AS account_label \
@@ -168,23 +172,27 @@ impl Db {
                JOIN mail_messages m ON m.id = g.message_id \
                JOIN mail_accounts a ON a.id = m.account_id \
               WHERE g.user_id = $1 AND g.status = 'pending' AND (NOT $2 OR g.notified_at IS NULL) \
+                AND ($4::text IS NULL OR m.account_id = $4) \
               ORDER BY g.confidence DESC, g.created_at DESC LIMIT $3",
         )
         .bind(user_id)
         .bind(so_nao_avisadas)
         .bind(limite)
+        .bind(conta)
         .fetch_all(&self.pool)
         .await?;
         rows.iter().map(proposta_de).collect()
     }
 
-    pub async fn total_de_propostas_pendentes(&self, user_id: &str, so_nao_avisadas: bool) -> Result<i64> {
+    pub async fn total_de_propostas_pendentes(&self, user_id: &str, conta: Option<&str>, so_nao_avisadas: bool) -> Result<i64> {
         Ok(sqlx::query_scalar(
-            "SELECT COUNT(*) FROM mail_suggestions \
-              WHERE user_id = $1 AND status = 'pending' AND (NOT $2 OR notified_at IS NULL)",
+            "SELECT COUNT(*) FROM mail_suggestions g JOIN mail_messages m ON m.id = g.message_id \
+              WHERE g.user_id = $1 AND g.status = 'pending' AND (NOT $2 OR g.notified_at IS NULL) \
+                AND ($3::text IS NULL OR m.account_id = $3)",
         )
         .bind(user_id)
         .bind(so_nao_avisadas)
+        .bind(conta)
         .fetch_one(&self.pool)
         .await?)
     }
@@ -317,18 +325,19 @@ impl Db {
     /// Regra `ignore` para o e-mail do remetente (a triagem do backend já a respeita) e dá por lidos
     /// e como ruído os que dele já estão guardados. Devolve o e-mail do remetente.
     pub async fn marcar_remetente_como_spam(&self, user_id: &str, id: &str) -> Result<Option<String>> {
-        let from: Option<String> = sqlx::query_scalar("SELECT from_email FROM mail_messages WHERE id = $1 AND user_id = $2")
+        let msg: Option<(String, String)> = sqlx::query_as("SELECT from_email, account_id FROM mail_messages WHERE id = $1 AND user_id = $2")
             .bind(id)
             .bind(user_id)
             .fetch_optional(&self.pool)
             .await?;
-        let Some(from) = from.map(|f| f.trim().to_lowercase()).filter(|f| !f.is_empty()) else { return Ok(None) };
+        let Some((from, conta)) = msg.map(|(f, c)| (f.trim().to_lowercase(), c)).filter(|(f, _)| !f.is_empty()) else { return Ok(None) };
         sqlx::query(
-            "INSERT INTO mail_rules (id, user_id, kind, match_type, pattern) VALUES ($1,$2,'ignore','email',$3) \
-             ON CONFLICT (user_id, kind, match_type, pattern) DO NOTHING",
+            "INSERT INTO mail_rules (id, user_id, account_id, kind, match_type, pattern) VALUES ($1,$2,$3,'ignore','email',$4) \
+             ON CONFLICT (account_id, kind, match_type, pattern) DO NOTHING",
         )
         .bind(uuid::Uuid::new_v4().to_string())
         .bind(user_id)
+        .bind(&conta)
         .bind(&from)
         .execute(&self.pool)
         .await?;

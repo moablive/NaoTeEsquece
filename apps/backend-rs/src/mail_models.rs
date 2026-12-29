@@ -247,6 +247,7 @@ pub struct ApproveMoneyBody {
 #[serde(rename_all = "camelCase")]
 pub struct MailRule {
     pub id: String,
+    pub account_id: String,
     pub kind: String,
     pub match_type: String,
     pub pattern: String,
@@ -305,6 +306,8 @@ pub struct ApproveBody {
 
 #[derive(Debug, Deserialize)]
 pub struct CreateRule {
+    #[serde(rename = "accountId")]
+    pub account_id: String,
     pub kind: String,
     #[serde(rename = "matchType")]
     pub match_type: String,

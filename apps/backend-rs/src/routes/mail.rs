@@ -26,6 +26,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/accounts", get(list_accounts).post(create_account))
         .route("/accounts/order", put(reorder_accounts))
+        .route("/accounts/{id}/settings", get(get_settings).patch(update_settings))
         .route(
             "/accounts/{id}",
             patch(update_account).delete(delete_account),
@@ -46,7 +47,6 @@ pub fn router() -> Router<AppState> {
         .route("/money-suggestions/{id}/account", post(set_money_account))
         .route("/rules", get(list_rules).post(create_rule))
         .route("/rules/{id}", delete(delete_rule))
-        .route("/settings", get(get_settings).patch(update_settings))
 }
 
 /// Rotas do bot, montadas sob `/api/bot`.
@@ -1374,11 +1374,35 @@ async fn bot_money_account(
 
 // ---------- regras e ajustes ----------
 
-async fn list_rules(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<Vec<MailRule>>> {
-    let rows = sqlx::query_as::<_, MailRule>("SELECT id, kind, match_type, pattern, created_at FROM mail_rules WHERE user_id = $1 ORDER BY created_at DESC")
-        .bind(user.owner_id())
-        .fetch_all(&st.db)
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RulesQuery {
+    account_id: Option<String>,
+}
+
+/// Confere que a caixa é do usuário (404 se não for).
+async fn own_account(db: &PgPool, owner: &str, id: &str) -> ApiResult<()> {
+    let ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM mail_accounts WHERE id = $1 AND user_id = $2)")
+        .bind(id)
+        .bind(owner)
+        .fetch_one(db)
         .await?;
+    if ok { Ok(()) } else { Err(ApiError::not_found()) }
+}
+
+async fn list_rules(
+    State(st): State<AppState>,
+    user: AuthUser,
+    Query(q): Query<RulesQuery>,
+) -> ApiResult<Json<Vec<MailRule>>> {
+    let rows = sqlx::query_as::<_, MailRule>(
+        "SELECT id, account_id, kind, match_type, pattern, created_at FROM mail_rules
+          WHERE user_id = $1 AND ($2::text IS NULL OR account_id = $2) ORDER BY created_at DESC",
+    )
+    .bind(user.owner_id())
+    .bind(q.account_id)
+    .fetch_all(&st.db)
+    .await?;
     Ok(Json(rows))
 }
 
@@ -1401,6 +1425,7 @@ async fn create_rule(
     }
     let pattern = pattern.trim_start_matches('@').to_string();
     let owner = user.owner_id();
+    own_account(&st.db, &owner, &b.account_id).await?;
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM mail_rules WHERE user_id = $1")
         .bind(&owner)
         .fetch_one(&st.db)
@@ -1409,12 +1434,13 @@ async fn create_rule(
         return Err(ApiError::bad_request("limite de regras atingido"));
     }
     let row = sqlx::query_as::<_, MailRule>(
-        "INSERT INTO mail_rules (id, user_id, kind, match_type, pattern) VALUES ($1,$2,$3,$4,$5)
-         ON CONFLICT (user_id, kind, match_type, pattern) DO UPDATE SET kind = EXCLUDED.kind
-         RETURNING id, kind, match_type, pattern, created_at",
+        "INSERT INTO mail_rules (id, user_id, account_id, kind, match_type, pattern) VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (account_id, kind, match_type, pattern) DO UPDATE SET kind = EXCLUDED.kind
+         RETURNING id, account_id, kind, match_type, pattern, created_at",
     )
     .bind(uuid::Uuid::new_v4().to_string())
     .bind(&owner)
+    .bind(&b.account_id)
     .bind(&b.kind)
     .bind(&b.match_type)
     .bind(&pattern)
@@ -1439,18 +1465,23 @@ async fn delete_rule(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn settings_for(db: &PgPool, owner: &str) -> Result<MailSettings, sqlx::Error> {
+async fn settings_for(db: &PgPool, account_id: &str) -> Result<MailSettings, sqlx::Error> {
     Ok(sqlx::query_as::<_, MailSettings>(
-        "SELECT llm_enabled, digest_enabled, digest_time FROM mail_settings WHERE user_id = $1",
+        "SELECT llm_enabled, digest_enabled, digest_time FROM mail_account_settings WHERE account_id = $1",
     )
-    .bind(owner)
+    .bind(account_id)
     .fetch_optional(db)
     .await?
     .unwrap_or_default())
 }
 
-async fn get_settings(State(st): State<AppState>, user: AuthUser) -> ApiResult<Json<MailSettings>> {
-    Ok(Json(settings_for(&st.db, &user.owner_id()).await?))
+async fn get_settings(
+    State(st): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<String>,
+) -> ApiResult<Json<MailSettings>> {
+    own_account(&st.db, &user.owner_id(), &id).await?;
+    Ok(Json(settings_for(&st.db, &id).await?))
 }
 
 fn valid_hhmm(s: &str) -> bool {
@@ -1460,24 +1491,25 @@ fn valid_hhmm(s: &str) -> bool {
 async fn update_settings(
     State(st): State<AppState>,
     user: AuthUser,
+    Path(id): Path<String>,
     ValidJson(b): ValidJson<UpdateSettings>,
 ) -> ApiResult<Json<MailSettings>> {
     if b.digest_time.as_deref().is_some_and(|t| !valid_hhmm(t)) {
         return Err(ApiError::bad_request("digestTime deve ser HH:MM"));
     }
-    let owner = user.owner_id();
-    let cur = settings_for(&st.db, &owner).await?;
+    own_account(&st.db, &user.owner_id(), &id).await?;
+    let cur = settings_for(&st.db, &id).await?;
     let next = MailSettings {
         llm_enabled: b.llm_enabled.unwrap_or(cur.llm_enabled),
         digest_enabled: b.digest_enabled.unwrap_or(cur.digest_enabled),
         digest_time: b.digest_time.unwrap_or(cur.digest_time),
     };
     sqlx::query(
-        "INSERT INTO mail_settings (user_id, llm_enabled, digest_enabled, digest_time) VALUES ($1,$2,$3,$4)
-         ON CONFLICT (user_id) DO UPDATE SET llm_enabled = EXCLUDED.llm_enabled,
+        "INSERT INTO mail_account_settings (account_id, llm_enabled, digest_enabled, digest_time) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (account_id) DO UPDATE SET llm_enabled = EXCLUDED.llm_enabled,
             digest_enabled = EXCLUDED.digest_enabled, digest_time = EXCLUDED.digest_time",
     )
-    .bind(&owner)
+    .bind(&id)
     .bind(next.llm_enabled)
     .bind(next.digest_enabled)
     .bind(&next.digest_time)

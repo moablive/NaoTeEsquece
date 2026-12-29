@@ -69,6 +69,7 @@ export interface MailSuggestionDto {
 
 export interface MailRuleDto {
   id: string;
+  accountId: string;
   kind: 'vip' | 'ignore';
   matchType: 'email' | 'domain';
   pattern: string;
