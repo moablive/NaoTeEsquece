@@ -189,7 +189,7 @@ export class Repositorio implements Armazem {
                ORDER BY json_extract(json, '$.order') ASC, json_extract(json, '$.createdAt') ASC`;
         break;
       case 'mail_accounts':
-        sql = `SELECT json FROM docs WHERE colecao = 'mail_accounts' ORDER BY json_extract(json, '$.createdAt') ASC`;
+        sql = `SELECT json FROM docs WHERE colecao = 'mail_accounts' ORDER BY json_extract(json, '$.position') ASC, json_extract(json, '$.createdAt') ASC`;
         break;
       case 'mail_messages': {
         const cond: string[] = [`colecao = 'mail_messages'`];

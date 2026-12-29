@@ -18,6 +18,8 @@ pub struct MailAccount {
     pub imap_port: i32,
     pub imap_user: String,
     pub sync_days: i32,
+    /// Ordem escolhida pela pessoa em Ajustes; os aparelhos ordenam a lista por ela.
+    pub position: i32,
     pub enabled: bool,
     pub status: String,
     pub last_error: Option<String>,
@@ -27,7 +29,7 @@ pub struct MailAccount {
     pub created_at: NaiveDateTime,
 }
 
-pub const ACCOUNT_COLS: &str = "id, label, email, provider, imap_host, imap_port, imap_user, sync_days, enabled, status, last_error, last_sync_at, created_at";
+pub const ACCOUNT_COLS: &str = "id, label, email, provider, imap_host, imap_port, imap_user, sync_days, position, enabled, status, last_error, last_sync_at, created_at";
 
 #[derive(Debug, Clone, Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]

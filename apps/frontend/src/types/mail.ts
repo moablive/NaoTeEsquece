@@ -15,6 +15,8 @@ export interface MailAccountDto {
   imapPort: number;
   imapUser: string;
   syncDays: number;
+  /** Ordem escolhida em Ajustes (1, 2, 3…). */
+  position: number;
   enabled: boolean;
   status: MailAccountStatus;
   lastError: string | null;
