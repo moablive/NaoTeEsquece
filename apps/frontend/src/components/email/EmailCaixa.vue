@@ -394,7 +394,7 @@ const hasFilters = computed(
   () => !!(mail.filters.q.trim() || mail.filters.category || mail.filters.accountId || mail.filters.unreadOnly),
 );
 
-// Só as pastas que sincronizam (as desligadas ficam em "Contas e ajustes"); a Caixa de entrada sempre.
+// Só as pastas que sincronizam (as desligadas ficam de fora); a Caixa de entrada sempre.
 // Ordem do Gmail oficial: Caixa de entrada, Com estrela, Enviados, Rascunhos, Importante, Todos os e-mails, Spam, Lixeira; as próprias ao fim.
 const ORDEM_PAPEL: Record<MailFolderDto['role'], number> = {
   inbox: 0,

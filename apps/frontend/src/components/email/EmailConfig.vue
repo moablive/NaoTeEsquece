@@ -140,17 +140,6 @@
             <button class="btn-sec" @click="changePassword(a)">{{ pwFor === a.id ? 'Cancelar' : 'Trocar senha' }}</button>
             <button class="btn-sec !text-[#ff3b30]" @click="remove(a)">Remover</button>
           </div>
-          <div v-if="folderRows(a.id).length" class="mt-3 pt-3 border-t border-[var(--border-soft)]">
-            <p class="text-[12px] font-medium text-[var(--text)] mb-1">Pastas sincronizadas</p>
-            <p class="text-[11px] text-[var(--muted)] mb-2">Só a Entrada (e pastas próprias fora do Gmail) passam pela triagem da IA; as demais são guardadas para leitura.</p>
-            <ul class="space-y-1 max-h-72 overflow-y-auto custom-scrollbar pr-1">
-              <li v-for="f in folderRows(a.id)" :key="f.folder" class="flex items-center gap-3">
-                <span class="text-[13px] text-[var(--text)] truncate flex-1" :style="{ paddingLeft: folderDepth(f) * 12 + 'px' }" :title="f.label || f.folder">{{ folderLabel(f) }}</span>
-                <span class="text-[11px] text-[var(--muted)]">{{ f.total }}</span>
-                <ToggleSwitch :model-value="f.enabled || f.role === 'inbox'" :disabled="f.role === 'inbox'" @update:model-value="toggleFolder(f, $event)" />
-              </li>
-            </ul>
-          </div>
           <form v-if="renameFor === a.id" class="flex gap-2 mt-3" @submit.prevent="saveRename(a)">
             <input v-model="newName" type="text" maxlength="60" placeholder="Nome da caixa" :class="inputClass" required />
             <button type="submit" class="px-3 py-1.5 text-[13px] font-medium text-white bg-[var(--accent)] rounded-xl shrink-0">Salvar</button>
@@ -239,8 +228,7 @@ import { mailErrorText, useMailStore } from '@/stores/mail';
 import type { MailAccountDto, MailProvider, MailRuleDto, MailSettingsDto } from '@/types/mail';
 import ProvedorLogo from '@/components/email/ProvedorLogo.vue';
 import { PROVEDORES, provedorDaConta, provedorDoEmail, provedorPorId } from '@/lib/provedores';
-import { folderDepth, folderLabel, longDate } from '@/components/email/mailFormat';
-import type { MailFolderDto } from '@/types/mail';
+import { longDate } from '@/components/email/mailFormat';
 
 const mail = useMailStore();
 const dialog = useConfirmDialog();
@@ -469,20 +457,9 @@ async function saveSetting(patch: Partial<MailSettingsDto>) {
   }
 }
 
-function folderRows(accountId: string): MailFolderDto[] {
-  return mail.folders.filter((f) => f.accountId === accountId);
-}
-async function toggleFolder(f: MailFolderDto, enabled: boolean) {
-  try {
-    await mail.setFolderEnabled(f.accountId, f.folder, enabled);
-  } catch (e) {
-    accountMsg[f.accountId] = mailErrorText(e, 'Não consegui mudar a pasta.');
-  }
-}
-
 onMounted(async () => {
   try {
-    await Promise.all([mail.fetchRules(), mail.fetchSettings(), mail.fetchFolders()]);
+    await Promise.all([mail.fetchRules(), mail.fetchSettings()]);
   } catch (e) {
     settingsError.value = mailErrorText(e, 'Não consegui carregar regras e ajustes.');
   }

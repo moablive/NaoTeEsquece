@@ -81,16 +81,6 @@ export const useMailStore = defineStore('mail', {
     async fetchFolders() {
       this.folders = await api.get<MailFolderDto[]>('/mail/folders');
     },
-    /** Liga/desliga a sincronização de uma pasta (a Caixa de entrada não desliga). */
-    async setFolderEnabled(accountId: string, folder: string, enabled: boolean) {
-      await api.patch('/mail/folders', { accountId, folder, enabled });
-      const f = this.folders.find((x) => x.accountId === accountId && x.folder === folder);
-      if (f) f.enabled = enabled;
-      if (!enabled && this.filters.accountId === accountId && this.filters.folder === folder) {
-        this.filters.folder = null;
-        await this.fetchMessages();
-      }
-    },
     /** null = todas as caixas; só a conta = todas as pastas dela; conta + pasta = aquela pasta. */
     async selectFolder(accountId: string | null, folder: string | null) {
       this.filters.accountId = accountId;
