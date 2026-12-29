@@ -234,6 +234,67 @@ async function submit() {
   }
 }
 
+// Leitura do comprovante por IA: preenche só o que o usuário ainda não digitou
+// (a data é sempre trocada, pois o padrão é "agora"). A IA apenas sugere.
+const analyzing = ref(false);
+const aiNote = ref<string | null>(null);
+const canAnalyze = computed(() => !!receiptFile.value?.type.startsWith('image/'));
+
+async function analyzeReceipt() {
+  const file = receiptFile.value;
+  if (!file || analyzing.value) return;
+  analyzing.value = true;
+  error.value = null;
+  aiNote.value = null;
+  try {
+    const { base64 } = await fileToBase64(file);
+    const r = await api.post<{
+      description?: string;
+      amount?: number | string | null;
+      type?: TransactionType;
+      categoryId?: string | null;
+      accountId?: string | null;
+      occurredAt?: string;
+    }>('/transactions/ai-parse', { imageBase64: base64 });
+    const preenchidos: string[] = [];
+    if (r.type && r.type !== type.value) {
+      type.value = r.type;
+      preenchidos.push('tipo');
+    }
+    if (r.description && !description.value.trim()) {
+      description.value = r.description;
+      preenchidos.push('descrição');
+    }
+    if (r.amount && absAmount.value == null) {
+      absAmount.value = Math.abs(Number(r.amount));
+      preenchidos.push('valor');
+    }
+    if (r.occurredAt) {
+      const d = new Date(r.occurredAt);
+      if (!Number.isNaN(d.getTime())) {
+        occurredAt.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        preenchidos.push('data');
+      }
+    }
+    if (r.categoryId && !categoryId.value && categories.value.some((c) => c.id === r.categoryId && c.type === type.value)) {
+      categoryId.value = r.categoryId;
+      preenchidos.push('categoria');
+    }
+    if (r.accountId && !accountId.value && accounts.value.some((a) => a.id === r.accountId)) {
+      accountId.value = r.accountId;
+      preenchidos.push('conta');
+    }
+    aiNote.value = preenchidos.length
+      ? `Sugerido pela IA: ${preenchidos.join(', ')}. Confira antes de salvar.`
+      : 'A IA não encontrou nada novo para preencher.';
+  } catch (e) {
+    console.error('AI receipt parse failed', e);
+    error.value = 'Não foi possível analisar o comprovante. Preencha manualmente.';
+  } finally {
+    analyzing.value = false;
+  }
+}
+
 function onFileChange(e: Event) {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0] ?? null;
@@ -246,6 +307,7 @@ function onFileChange(e: Event) {
   }
   
   error.value = null;
+  aiNote.value = null;
   receiptFile.value = file;
 }
 </script>
@@ -368,10 +430,21 @@ function onFileChange(e: Event) {
 
         <div v-else-if="receiptFile" class="flex items-center gap-3 p-3 bg-m-surface-base border border-m-surface-border rounded-xl">
           <span class="text-sm text-m-fg font-medium flex-1 truncate">{{ receiptFile.name || 'Comprovante da IA' }}</span>
-          <button type="button" @click="receiptFile = null" class="text-xs text-m-expense hover:underline whitespace-nowrap">
+          <button
+            v-if="!transaction"
+            type="button"
+            :disabled="!canAnalyze || analyzing"
+            :title="canAnalyze ? 'Ler o comprovante e preencher o formulário' : 'A leitura por IA só funciona com imagem (PNG/JPG/WEBP)'"
+            class="text-xs px-3 py-1.5 rounded-lg bg-m-surface-overlay text-m-fg hover:opacity-80 disabled:opacity-40 whitespace-nowrap"
+            @click="analyzeReceipt"
+          >
+            {{ analyzing ? 'Analisando…' : '✨ Analisar comprovante' }}
+          </button>
+          <button type="button" @click="receiptFile = null; aiNote = null" class="text-xs text-m-expense hover:underline whitespace-nowrap">
             Remover
           </button>
         </div>
+        <p v-if="aiNote" class="text-xs text-m-muted mt-1">{{ aiNote }}</p>
 
         <input
           v-else
