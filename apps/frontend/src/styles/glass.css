@@ -198,8 +198,9 @@ html.glass .mny-modal-panel {
   }
 }
 
-/* Cápsula de busca / seletor de módulos do topo: pílula clara de vidro. */
-html.glass .rounded-full[class*='bg-[var(--bg-hover)]'] {
+/* Cápsula de busca / seletor de módulos do topo: pílula clara de vidro.
+   Fora a <label> da BuscaPilula: dentro da cápsula ela é transparente (DashboardView) e não pode ganhar borda/sombra. */
+html.glass .rounded-full[class*='bg-[var(--bg-hover)]']:not(label) {
   border-color: var(--glass-border) !important;
   box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
 }
