@@ -59,34 +59,14 @@
             <ChevronRightIcon class="w-3.5 h-3.5 transition-transform" :class="contasFechadas.has(a.id) ? '' : 'rotate-90'" />
           </button>
           <ProvedorLogo :conta="a" :tamanho="18" class="mr-1" />
-          <input
-            v-if="renomeandoId === a.id"
-            ref="campoNome"
-            v-model="nomeTemp"
-            type="text"
-            maxlength="60"
-            class="flex-1 min-w-0 bg-[var(--bg)] border border-[var(--accent)] rounded px-1.5 py-0.5 text-[12px] text-[var(--text)] outline-none"
-            @keydown.enter.prevent="salvarNome(a.id)"
-            @keydown.esc.prevent="renomeandoId = null"
-            @blur="salvarNome(a.id)"
-          />
-          <template v-else>
-            <button
-              class="flex-1 min-w-0 text-left px-1.5 py-1 text-[11px] font-bold uppercase tracking-wider truncate transition-colors"
-              :class="mail.filters.accountId === a.id && !mail.filters.folder ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:text-[var(--text)]'"
-              :title="`${a.email} — duplo clique para renomear`"
-              @click="pick(a.id, null)"
-              @dblclick.prevent="comecarRenomear(a.id, a.label)"
-            >
-              {{ a.label }}
-            </button>
-            <button class="p-1 rounded text-[var(--muted)] hover:text-[var(--text)]" title="Renomear caixa" @click="comecarRenomear(a.id, a.label)">
-              <PencilSquareIcon class="w-3.5 h-3.5" />
-            </button>
-            <button class="p-1 rounded text-[var(--muted)] hover:text-[#ff3b30]" title="Remover caixa" @click="removerCaixa(a)">
-              <TrashIcon class="w-3.5 h-3.5" />
-            </button>
-          </template>
+          <button
+            class="flex-1 min-w-0 text-left px-1.5 py-1 text-[11px] font-bold uppercase tracking-wider truncate transition-colors"
+            :class="mail.filters.accountId === a.id && !mail.filters.folder ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:text-[var(--text)]'"
+            :title="a.email"
+            @click="pick(a.id, null)"
+          >
+            {{ a.label }}
+          </button>
           <span v-if="contasFechadas.has(a.id) && naoLidasDaConta(a.id)" class="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--accent)] text-white text-[10px] font-bold flex items-center justify-center">{{ naoLidasDaConta(a.id) }}</span>
         </div>
         <template v-if="!contasFechadas.has(a.id)">
@@ -368,8 +348,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ChevronDownIcon, TrashIcon, PencilSquareIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon, NoSymbolIcon, ArrowPathIcon } from '@heroicons/vue/24/outline';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { ChevronDownIcon, TrashIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon, ChevronRightIcon, InboxIcon, EnvelopeIcon, NoSymbolIcon, ArrowPathIcon } from '@heroicons/vue/24/outline';
 import BuscaPilula from '../BuscaPilula.vue';
 import ProvedorLogo from '@/components/email/ProvedorLogo.vue';
 import { mailErrorText, useMailStore } from '@/stores/mail';
@@ -415,48 +395,6 @@ function foldersOf(accountId: string): MailFolderDto[] {
     .sort((a, b) => ORDEM_PAPEL[a.role] - ORDEM_PAPEL[b.role]);
 }
 // ── Renomear a caixa (só o nome mostrado no app; o endereço e o servidor não mudam).
-const renomeandoId = ref<string | null>(null);
-const nomeTemp = ref('');
-const campoNome = ref<HTMLInputElement[] | HTMLInputElement | null>(null);
-async function comecarRenomear(id: string, atual: string) {
-  renomeandoId.value = id;
-  nomeTemp.value = atual;
-  await nextTick();
-  const el = Array.isArray(campoNome.value) ? campoNome.value[0] : campoNome.value;
-  el?.focus();
-  el?.select();
-}
-async function removerCaixa(a: { id: string; label: string; email: string }) {
-  const ok = await dialog.confirm({
-    title: 'Remover caixa',
-    message: `Remover "${a.label}" (${a.email})? Os e-mails copiados e as propostas dela saem do app. A caixa de verdade não é tocada.`,
-    confirmText: 'Remover',
-    tone: 'aviso',
-  });
-  if (!ok) return;
-  try {
-    if (mail.filters.accountId === a.id) await pick(null, null);
-    await mail.removeAccount(a.id);
-    await mail.fetchMessages();
-  } catch (e) {
-    openError.value = mailErrorText(e, 'Não consegui remover a caixa.');
-  }
-}
-async function salvarNome(id: string) {
-  if (renomeandoId.value !== id) return;
-  renomeandoId.value = null;
-  const nome = nomeTemp.value.trim();
-  const atual = mail.accounts.find((a) => a.id === id)?.label;
-  if (!nome || nome === atual) return;
-  try {
-    await mail.updateAccount(id, { label: nome });
-    // As linhas da lista guardam o nome da caixa: relê para refletir o nome novo.
-    await mail.fetchMessages();
-  } catch (e) {
-    openError.value = mailErrorText(e, 'Não consegui renomear a caixa.');
-  }
-}
-
 // ── Árvore recolhível (estilo Outlook): contas e pastas com subpastas abrem e fecham; o estado fica no navegador.
 function lerSet(chave: string): Set<string> {
   try {
