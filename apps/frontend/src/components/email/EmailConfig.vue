@@ -1,5 +1,5 @@
 <template>
-  <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-8 max-w-3xl">
+  <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-8 max-w-6xl">
     <!-- Contas -->
     <section class="mb-8">
       <div class="flex items-center justify-between mb-3">
@@ -106,11 +106,13 @@
           >{{ salvandoOrdem ? 'Salvando…' : 'Salvar ordem' }}</button>
         </div>
       </div>
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] items-start">
       <ul class="space-y-2">
         <li
           v-for="(a, i) in mail.contasOrdenadas"
           :key="a.id"
-          class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-soft)] p-4"
+          class="rounded-2xl bg-[var(--bg-card)] border p-4 transition-colors"
+          :class="abertaId === a.id ? 'border-[var(--accent)]' : 'border-[var(--border-soft)]'"
         >
           <div class="flex items-center gap-3">
             <div v-if="mail.contasOrdenadas.length > 1" class="flex flex-col shrink-0 -ml-1">
@@ -139,7 +141,7 @@
               type="button"
               class="flex items-center gap-3 min-w-0 flex-1 text-left"
               :aria-expanded="abertaId === a.id"
-              :title="abertaId === a.id ? 'Fechar regras e ajustes' : 'Abrir regras e ajustes desta caixa'"
+              :title="'Ver regras e ajustes desta caixa'"
               @click="abrir(a.id)"
             >
               <ProvedorLogo :conta="a" :tamanho="36" />
@@ -147,7 +149,7 @@
                 <p class="text-[14px] font-medium text-[var(--text)] truncate">{{ a.label }}</p>
                 <p class="text-[12px] text-[var(--muted)] truncate">{{ a.email }} · {{ provedorDaConta(a).nome }}</p>
               </div>
-              <span class="text-[12px] text-[var(--muted)] shrink-0 transition-transform" :class="abertaId === a.id ? 'rotate-90' : ''" aria-hidden="true">›</span>
+              <span class="text-[12px] shrink-0 max-lg:rotate-90" :class="abertaId === a.id ? 'text-[var(--accent)]' : 'text-[var(--muted)]'" aria-hidden="true">›</span>
             </button>
             <span class="px-2 py-0.5 rounded-full text-[11px] font-medium" :class="statusClass(a)">{{ statusLabel(a) }}</span>
             <ToggleSwitch :model-value="a.enabled" @update:model-value="toggle(a, $event)" />
@@ -165,68 +167,6 @@
             <button class="btn-sec" @click="changePassword(a)">{{ pwFor === a.id ? 'Cancelar' : 'Trocar senha' }}</button>
             <button class="btn-sec !text-[#ff3b30]" @click="remove(a)">Remover</button>
           </div>
-          <div v-if="abertaId === a.id" class="mt-3 pt-3 border-t border-[var(--border-soft)] space-y-5">
-            <div>
-              <h4 class="text-[13px] font-semibold text-[var(--text)] mb-1">Regras de remetente</h4>
-              <p class="text-[11px] text-[var(--muted)] mb-2">VIP: sempre analisado e priorizado. Ignorar: nunca vira proposta de tarefa. Valem só para esta caixa.</p>
-              <form class="flex flex-wrap gap-2 mb-2" @submit.prevent="addRule(a.id)">
-                <select v-model="ruleForm.kind" :class="[inputClass, '!w-auto']" aria-label="Tipo da regra">
-                  <option value="vip">VIP</option>
-                  <option value="ignore">Ignorar</option>
-                </select>
-                <select v-model="ruleForm.matchType" :class="[inputClass, '!w-auto']" aria-label="Aplicar a">
-                  <option value="email">E-mail</option>
-                  <option value="domain">Domínio</option>
-                </select>
-                <input
-                  v-model="ruleForm.pattern"
-                  type="text"
-                  :placeholder="ruleForm.matchType === 'email' ? 'chefe@empresa.com' : 'empresa.com'"
-                  :class="[inputClass, 'flex-1 min-w-[160px]']"
-                  required
-                />
-                <button type="submit" class="px-3 py-1.5 text-[13px] font-medium text-white bg-[var(--accent)] rounded-xl">Adicionar</button>
-              </form>
-              <p v-if="ruleError" class="text-[12px] text-[#ff3b30] mb-2">{{ ruleError }}</p>
-              <p v-if="!regrasDe(a.id).length" class="text-[13px] text-[var(--muted)]">Nenhuma regra ainda.</p>
-              <ul v-else class="rounded-xl bg-[var(--bg)] border border-[var(--border-soft)] divide-y divide-[var(--border-soft)]">
-                <li v-for="r in regrasDe(a.id)" :key="r.id" class="flex items-center gap-3 px-4 py-2.5">
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium" :class="r.kind === 'vip' ? 'bg-[#ff9f0a]/20 text-[#ff9f0a]' : 'bg-white/10 text-[var(--muted)]'">
-                    {{ r.kind === 'vip' ? 'VIP' : 'Ignorar' }}
-                  </span>
-                  <span class="text-[13px] text-[var(--text)] truncate flex-1">{{ r.matchType === 'domain' ? '@' : '' }}{{ r.pattern }}</span>
-                  <button class="text-[12px] text-[#ff3b30] hover:underline" @click="removeRule(r.id)">Remover</button>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 class="text-[13px] font-semibold text-[var(--text)] mb-2">Ajustes</h4>
-              <p v-if="settingsError" class="text-[13px] text-[#ff3b30] mb-2">{{ settingsError }}</p>
-              <div v-if="mail.settingsByAccount[a.id]" class="rounded-xl bg-[var(--bg)] border border-[var(--border-soft)] divide-y divide-[var(--border-soft)]">
-                <label class="flex items-center justify-between gap-4 px-4 py-3">
-                  <span class="text-[14px] text-[var(--text)]">
-                    Usar IA para sugerir tarefas
-                    <span class="block text-[12px] text-[var(--muted)]">Roda no servidor; os e-mails não saem da sua máquina.</span>
-                  </span>
-                  <ToggleSwitch :model-value="mail.settingsByAccount[a.id]!.llmEnabled" @update:model-value="saveSetting(a.id, { llmEnabled: $event })" />
-                </label>
-                <label class="flex items-center justify-between gap-4 px-4 py-3">
-                  <span class="text-[14px] text-[var(--text)]">Resumo diário no Telegram</span>
-                  <ToggleSwitch :model-value="mail.settingsByAccount[a.id]!.digestEnabled" @update:model-value="saveSetting(a.id, { digestEnabled: $event })" />
-                </label>
-                <div v-if="mail.settingsByAccount[a.id]!.digestEnabled" class="flex items-center justify-between gap-4 px-4 py-3">
-                  <span class="text-[14px] text-[var(--text)]">Horário do resumo</span>
-                  <input
-                    :value="mail.settingsByAccount[a.id]!.digestTime"
-                    type="time"
-                    :class="[inputClass, '!w-auto']"
-                    @change="saveSetting(a.id, { digestTime: ($event.target as HTMLInputElement).value })"
-                  />
-                </div>
-              </div>
-              <p v-else-if="!settingsError" class="text-[13px] text-[var(--muted)]">Carregando…</p>
-            </div>
-          </div>
           <form v-if="renameFor === a.id" class="flex gap-2 mt-3" @submit.prevent="saveRename(a)">
             <input v-model="newName" type="text" maxlength="60" placeholder="Nome da caixa" :class="inputClass" required />
             <button type="submit" class="px-3 py-1.5 text-[13px] font-medium text-white bg-[var(--accent)] rounded-xl shrink-0">Salvar</button>
@@ -237,6 +177,83 @@
           </form>
         </li>
       </ul>
+      <aside
+        v-if="contaAberta"
+        class="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-soft)] p-4 space-y-5 lg:sticky lg:top-0 self-start"
+        :aria-label="`Regras e ajustes de ${contaAberta.label}`"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <ProvedorLogo :conta="contaAberta" :tamanho="28" />
+          <div class="min-w-0">
+            <p class="text-[14px] font-semibold text-[var(--text)] truncate">{{ contaAberta.label }}</p>
+            <p class="text-[12px] text-[var(--muted)] truncate">Regras e ajustes desta caixa</p>
+          </div>
+        </div>
+        <div>
+          <h4 class="text-[13px] font-semibold text-[var(--text)] mb-1">Regras de remetente</h4>
+          <p class="text-[11px] text-[var(--muted)] mb-2">VIP: sempre analisado e priorizado. Ignorar: nunca vira proposta de tarefa. Valem só para esta caixa.</p>
+          <form class="flex flex-wrap gap-2 mb-2" @submit.prevent="addRule(contaAberta.id)">
+            <select v-model="ruleForm.kind" :class="[inputClass, '!w-auto']" aria-label="Tipo da regra">
+              <option value="vip">VIP</option>
+              <option value="ignore">Ignorar</option>
+            </select>
+            <select v-model="ruleForm.matchType" :class="[inputClass, '!w-auto']" aria-label="Aplicar a">
+              <option value="email">E-mail</option>
+              <option value="domain">Domínio</option>
+            </select>
+            <input
+              v-model="ruleForm.pattern"
+              type="text"
+              :placeholder="ruleForm.matchType === 'email' ? 'chefe@empresa.com' : 'empresa.com'"
+              :class="[inputClass, 'flex-1 min-w-[160px]']"
+              required
+            />
+            <button type="submit" class="px-3 py-1.5 text-[13px] font-medium text-white bg-[var(--accent)] rounded-xl">Adicionar</button>
+          </form>
+          <p v-if="ruleError" class="text-[12px] text-[#ff3b30] mb-2">{{ ruleError }}</p>
+          <p v-if="!regrasDe(contaAberta.id).length" class="text-[13px] text-[var(--muted)]">Nenhuma regra ainda.</p>
+          <ul v-else class="rounded-xl bg-[var(--bg)] border border-[var(--border-soft)] divide-y divide-[var(--border-soft)]">
+            <li v-for="r in regrasDe(contaAberta.id)" :key="r.id" class="flex items-center gap-3 px-4 py-2.5">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium" :class="r.kind === 'vip' ? 'bg-[#ff9f0a]/20 text-[#ff9f0a]' : 'bg-white/10 text-[var(--muted)]'">
+                {{ r.kind === 'vip' ? 'VIP' : 'Ignorar' }}
+              </span>
+              <span class="text-[13px] text-[var(--text)] truncate flex-1">{{ r.matchType === 'domain' ? '@' : '' }}{{ r.pattern }}</span>
+              <button class="text-[12px] text-[#ff3b30] hover:underline" @click="removeRule(r.id)">Remover</button>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-[13px] font-semibold text-[var(--text)] mb-2">Ajustes</h4>
+          <p v-if="settingsError" class="text-[13px] text-[#ff3b30] mb-2">{{ settingsError }}</p>
+          <div v-if="mail.settingsByAccount[contaAberta.id]" class="rounded-xl bg-[var(--bg)] border border-[var(--border-soft)] divide-y divide-[var(--border-soft)]">
+            <label class="flex items-center justify-between gap-4 px-4 py-3">
+              <span class="text-[14px] text-[var(--text)]">
+                Usar IA para sugerir tarefas
+                <span class="block text-[12px] text-[var(--muted)]">Roda no servidor; os e-mails não saem da sua máquina.</span>
+              </span>
+              <ToggleSwitch :model-value="mail.settingsByAccount[contaAberta.id]!.llmEnabled" @update:model-value="saveSetting(contaAberta.id, { llmEnabled: $event })" />
+            </label>
+            <label class="flex items-center justify-between gap-4 px-4 py-3">
+              <span class="text-[14px] text-[var(--text)]">Resumo diário no Telegram</span>
+              <ToggleSwitch :model-value="mail.settingsByAccount[contaAberta.id]!.digestEnabled" @update:model-value="saveSetting(contaAberta.id, { digestEnabled: $event })" />
+            </label>
+            <div v-if="mail.settingsByAccount[contaAberta.id]!.digestEnabled" class="flex items-center justify-between gap-4 px-4 py-3">
+              <span class="text-[14px] text-[var(--text)]">Horário do resumo</span>
+              <input
+                :value="mail.settingsByAccount[contaAberta.id]!.digestTime"
+                type="time"
+                :class="[inputClass, '!w-auto']"
+                @change="saveSetting(contaAberta.id, { digestTime: ($event.target as HTMLInputElement).value })"
+              />
+            </div>
+          </div>
+          <p v-else-if="!settingsError" class="text-[13px] text-[var(--muted)]">Carregando…</p>
+        </div>
+      </aside>
+      <p v-else-if="mail.contasOrdenadas.length" class="hidden lg:block text-[13px] text-[var(--muted)] self-start pt-4">
+        Selecione uma caixa para ver as regras e os ajustes dela.
+      </p>
+      </div>
     </section>
   </div>
 </template>
@@ -432,13 +449,15 @@ const ruleForm = reactive<{ kind: MailRuleDto['kind']; matchType: MailRuleDto['m
 const ruleError = ref('');
 
 const abertaId = ref<string | null>(null);
+const contaAberta = computed(() => mail.contasOrdenadas.find((c) => c.id === abertaId.value) ?? null);
 function regrasDe(accountId: string): MailRuleDto[] {
   return mail.rules.filter((r) => r.accountId === accountId);
 }
 async function abrir(id: string) {
   ruleError.value = '';
   settingsError.value = '';
-  abertaId.value = abertaId.value === id ? null : id;
+  if (abertaId.value === id) return;
+  abertaId.value = id;
   if (abertaId.value && !mail.settingsByAccount[id]) {
     try {
       await mail.fetchSettings(id);
@@ -484,6 +503,9 @@ onMounted(async () => {
   } catch (e) {
     settingsError.value = mailErrorText(e, 'Não consegui carregar regras e ajustes.');
   }
+  // O painel da direita nasce com a primeira caixa aberta, para não ficar vazio.
+  const primeira = mail.contasOrdenadas[0];
+  if (primeira && !abertaId.value) await abrir(primeira.id);
 });
 </script>
 
