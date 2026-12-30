@@ -273,11 +273,11 @@
            #busca-slot) perdem o fundo/borda próprios e o selo da visão: quem manda é a cápsula, e o módulo ativo aparece
            destacado nos ícones à direita. -->
       <div
-        class="absolute top-4 right-4 z-30 flex items-center h-10 rounded-full bg-[var(--bg-hover)] border border-white/5 pl-3 pr-1 gap-1
+        class="absolute top-4 right-4 z-30 flex items-center h-11 rounded-full bg-[var(--bg-hover)] border border-white/5 pl-3 pr-1 gap-1
                focus-within:border-[var(--accent)] transition-colors
                [&_label]:!bg-transparent [&_label]:!border-transparent [&_label]:pl-0 [&_label>span]:hidden"
       >
-        <MagnifyingGlassIcon v-if="viewMode !== 'money'" class="w-4 h-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
+        <MagnifyingGlassIcon v-if="viewMode !== 'money'" class="w-5 h-5 text-[var(--muted)] shrink-0" aria-hidden="true" />
         <BuscaPilula
           v-if="viewMode !== 'calendar' && viewMode !== 'notes' && viewMode !== 'mail' && viewMode !== 'money'"
           v-model="tasksStore.searchQuery"
@@ -292,13 +292,13 @@
             v-for="mode in viewModes"
             :key="mode.id"
             @click="trocarVisao(mode.id)"
-            class="group h-8 min-w-8 px-2 flex items-center justify-center rounded-full transition-colors"
+            class="group h-9 min-w-9 px-2.5 flex items-center justify-center rounded-full transition-colors"
             :class="viewMode === mode.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/10'"
             :title="mode.label"
             :aria-label="mode.curto"
             :aria-current="viewMode === mode.id ? 'page' : undefined"
           >
-            <component :is="mode.icon" class="w-4 h-4 shrink-0" />
+            <component :is="mode.icon" class="w-5 h-5 shrink-0" />
             <!-- O nome aparece no módulo ativo e ao passar o mouse nos outros. -->
             <span
               class="overflow-hidden whitespace-nowrap text-[12px] font-medium transition-all duration-200"

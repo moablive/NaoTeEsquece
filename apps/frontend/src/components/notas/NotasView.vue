@@ -282,7 +282,7 @@
 
         <!-- Editor Area -->
         <div class="flex-1 flex flex-col min-w-0 bg-[var(--bg)]" v-else-if="notesStore.activeNote">
-           <div class="h-12 border-b border-[var(--border-soft)] flex items-center justify-between pl-4 pr-4 md:pr-40 shrink-0">
+           <div class="h-12 md:mt-[68px] border-b border-[var(--border-soft)] flex items-center justify-between pl-4 pr-4 shrink-0">
               <button class="md:hidden text-[var(--accent)] text-[14px] font-medium" @click="notesStore.setActiveNote(null)">
                  &larr; Voltar
               </button>
