@@ -105,6 +105,7 @@ export function useImportarNotion() {
               workspaceId,
               order: n.order,
               content: '',
+              icon: n.icone,
             });
             idPorHash.set(n.hash, criada.id);
           } catch {

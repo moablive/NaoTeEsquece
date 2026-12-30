@@ -19,6 +19,8 @@ export interface NotaImportada {
   html: string;
   parentHash: string | null;
   order: number;
+  /** Ícone (URL do icons8) quando o título é de uma página conhecida; o export não traz ícones. */
+  icone?: string;
 }
 
 export interface ResultadoParse {
@@ -42,6 +44,25 @@ const MIME: Record<string, string> = {
 };
 /** Imagem maior que isso no zip nem é lida (vira lixo no payload da nota de qualquer jeito). */
 const IMAGEM_MAX_BYTES = 12 * 1024 * 1024;
+
+const icons8 = (id: string) => `https://img.icons8.com/?size=96&id=${id}&format=png`;
+
+/**
+ * O export do Notion não traz o ícone das páginas. Estes são os mais parecidos que o icons8
+ * tem (o Notion do dono usa icons8), escolhidos a olho comparando com o print do Notion.
+ */
+const ICONES_POR_TITULO: [RegExp, string][] = [
+  [/^<?\s*MY Os/i, icons8('51974')],
+  [/^<?\s*Project os/i, icons8('3pKFQN9sPxow')],
+  [/^<?\s*TI Os/i, icons8('19294')],
+  [/^OpenCode$/i, icons8('19293')],
+  [/^<?\s*Agente\/CLI/i, icons8('WbRVMGxHh74X')],
+  [/^<?\s*Music Os/i, icons8('12992')],
+  [/^MONEY Os$/i, icons8('CPpEk1LXJJim')],
+  [/^D ?A ?D ?O ?S$/i, icons8('30464')],
+  [/^ASTRAL WAVE Label$/i, icons8('DEIVLSkSE1ez')],
+  [/^DRUGS$/i, icons8('5pOiloZUygM1')],
+];
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -313,7 +334,8 @@ export async function parseExportNotion(
       }
     }
 
-    notas.push({ hash, title: titulo, html, parentHash, order });
+    const icone = ICONES_POR_TITULO.find(([re]) => re.test(titulo))?.[1];
+    notas.push({ hash, title: titulo, html, parentHash, order, ...(icone ? { icone } : {}) });
   }
 
   // Ordem entre irmãs pela posição do link no pai; sem link, depois, em ordem alfabética.

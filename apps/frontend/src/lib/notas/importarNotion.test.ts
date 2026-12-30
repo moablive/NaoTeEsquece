@@ -75,6 +75,12 @@ describe('blocos do Notion', () => {
     expect(html).not.toContain('<img');
   });
 
+  it('páginas conhecidas ganham ícone do icons8 pelo título', async () => {
+    const zip = zipSync({ [`Export-x/DRUGS ${'f'.repeat(32)}.md`]: strToU8('# DRUGS\n') });
+    const r = await parseExportNotion(zip, async () => null);
+    expect(r.notas[0]!.icone).toBe('https://img.icons8.com/?size=96&id=5pOiloZUygM1&format=png');
+  });
+
   it('link para base de dados (.csv) vira link de nota', async () => {
     const r = await parseExportNotion(
       um(`[Tabela](Base%20${'e'.repeat(32)}_all.csv)\n`),
