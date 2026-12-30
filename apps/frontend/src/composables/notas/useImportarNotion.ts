@@ -77,14 +77,6 @@ export function useImportarNotion() {
       const workspaceId = pessoal?.id ?? store.activeWorkspaceId;
       if (!workspaceId) throw new Error('nenhum workspace disponível');
 
-      const data = new Date().toLocaleDateString('pt-BR');
-      const container = await api.post<NoteDto>('/notes', {
-        title: `Notion (importado em ${data})`,
-        icon: '📥',
-        workspaceId,
-        content: '',
-      });
-
       total.value = parse.notas.length;
       etapa.value = 'Criando notas…';
       const idPorHash = new Map<string, string>();
@@ -95,13 +87,14 @@ export function useImportarNotion() {
       let falhas = 0;
       // Nível a nível: o pai precisa existir antes de a filha apontar para ele.
       let nivel = filhas.get(null) ?? [];
-      const paiDe = new Map<string, string>(nivel.map(n => [n.hash, container.id]));
+      // Raízes do export ficam na raiz do workspace (sem nota-capa); filhas ganham o pai ao serem criadas.
+      const paiDe = new Map<string, string>();
       while (nivel.length) {
         await emLotes(nivel, async n => {
           try {
             const criada = await api.post<NoteDto>('/notes', {
               title: n.title,
-              parentId: paiDe.get(n.hash),
+              parentId: paiDe.get(n.hash) ?? null,
               workspaceId,
               order: n.order,
               content: '',
