@@ -43,7 +43,7 @@
             :class="isSidebarMinimized ? 'justify-center px-0' : 'px-2'"
             :title="activeWorkspace?.name || 'Workspace'"
           >
-            <span class="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center shrink-0 bg-[var(--bg-hover)] text-[16px] leading-none">
+            <span class="w-10 h-10 rounded-lg overflow-hidden flex items-center justify-center shrink-0 bg-[var(--bg-hover)] text-[22px] leading-none">
               <img
                 v-if="activeWorkspace?.icon && (activeWorkspace.icon.startsWith('http') || activeWorkspace.icon.startsWith('data:'))"
                 :src="activeWorkspace.icon"
@@ -56,7 +56,7 @@
               <span class="font-semibold tracking-tight text-[15px] truncate flex-1 text-left">
                 {{ activeWorkspace?.name || 'Notas' }}
               </span>
-              <ChevronUpDownIcon class="w-4 h-4 text-[var(--muted)] shrink-0" />
+              <ChevronUpDownIcon class="w-5 h-5 text-[var(--muted)] shrink-0" />
             </template>
           </button>
         </div>
@@ -79,18 +79,18 @@
               class="group flex items-center gap-2 py-1.5 rounded-lg cursor-pointer px-3 transition-colors"
               :class="notesStore.activeNoteId === note.id && viewMode === 'notes' ? 'bg-[var(--bg-hover)] text-white' : 'hover:bg-[var(--bg-hover)] text-[var(--text)]'"
             >
-              <span class="w-4 h-4 shrink-0 inline-flex items-center justify-center">
-                <img v-if="note.icon && (note.icon.startsWith('http') || note.icon.startsWith('data:'))" :src="note.icon" class="w-4 h-4 rounded-sm object-cover" />
-                <span v-else-if="note.icon" class="text-[13px]">{{ note.icon }}</span>
-                <DocumentTextIcon v-else class="w-[14px] h-[14px] text-[var(--muted)]" />
+              <span class="w-6 h-6 shrink-0 inline-flex items-center justify-center">
+                <img v-if="note.icon && (note.icon.startsWith('http') || note.icon.startsWith('data:'))" :src="note.icon" class="w-6 h-6 rounded-sm object-cover" />
+                <span v-else-if="note.icon" class="text-[18px]">{{ note.icon }}</span>
+                <DocumentTextIcon v-else class="w-5 h-5 text-[var(--muted)]" />
               </span>
               <span class="text-[13px] font-medium truncate flex-1">{{ note.title || 'Sem título' }}</span>
               <button
-                class="w-5 h-5 flex items-center justify-center rounded text-yellow-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                class="w-7 h-7 flex items-center justify-center rounded text-yellow-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
                 title="Tirar dos favoritos"
                 @click.stop="notesStore.toggleFavorite(note.id)"
               >
-                <StarSolidIcon class="w-3.5 h-3.5" />
+                <StarSolidIcon class="w-[18px] h-[18px]" />
               </button>
             </div>
           </div>
@@ -110,7 +110,7 @@
               class="flex items-center gap-2 py-1.5 rounded-lg cursor-pointer transition-all duration-150 px-3 hover:bg-[var(--bg-hover)] text-[var(--text)] group"
               :class="isRootDrop ? 'ring-1 ring-[var(--accent)] ring-inset' : ''"
             >
-              <PlusIcon class="w-4 h-4 text-[var(--muted)] group-hover:text-[var(--text)] transition-colors" />
+              <PlusIcon class="w-5 h-5 text-[var(--muted)] group-hover:text-[var(--text)] transition-colors" />
               <span class="text-[13px] font-medium">Nova página</span>
             </div>
 
@@ -148,10 +148,10 @@
                 class="flex items-center gap-2 py-1.5 rounded-lg cursor-pointer px-3 hover:bg-[var(--bg-hover)]"
                 :class="notesStore.activeNoteId === note.id ? 'bg-[var(--bg-hover)] text-white' : 'text-[var(--text)]'"
               >
-                <span class="w-4 h-4 shrink-0 inline-flex items-center justify-center">
-                  <img v-if="note.icon && (note.icon.startsWith('http') || note.icon.startsWith('data:'))" :src="note.icon" class="w-4 h-4 rounded-sm object-cover" />
-                  <span v-else-if="note.icon" class="text-[13px]">{{ note.icon }}</span>
-                  <DocumentTextIcon v-else class="w-[14px] h-[14px] text-[var(--muted)]" />
+                <span class="w-6 h-6 shrink-0 inline-flex items-center justify-center">
+                  <img v-if="note.icon && (note.icon.startsWith('http') || note.icon.startsWith('data:'))" :src="note.icon" class="w-6 h-6 rounded-sm object-cover" />
+                  <span v-else-if="note.icon" class="text-[18px]">{{ note.icon }}</span>
+                  <DocumentTextIcon v-else class="w-5 h-5 text-[var(--muted)]" />
                 </span>
                 <span class="text-[13px] font-medium truncate">{{ note.title || 'Sem título' }}</span>
               </div>
@@ -185,7 +185,7 @@
           :class="isSidebarMinimized ? 'justify-center' : 'px-3'"
           @click="createNote"
         >
-          <PlusIcon class="w-4 h-4 shrink-0" /> <span v-if="!isSidebarMinimized">New Note</span>
+          <PlusIcon class="w-5 h-5 shrink-0" /> <span v-if="!isSidebarMinimized">New Note</span>
         </button>
 
         <!-- Importar do Notion (.zip Markdown & CSV) para o workspace Pessoal -->
@@ -197,7 +197,7 @@
           title="Importar do Notion (.zip)"
           @click="notionInput?.click()"
         >
-          <ArrowUpTrayIcon class="w-[18px] h-[18px] shrink-0 text-[var(--muted)]" />
+          <ArrowUpTrayIcon class="w-6 h-6 shrink-0 text-[var(--muted)]" />
           <span v-if="!isSidebarMinimized" class="text-[13px] font-medium truncate">
             {{ importacao.rodando.value ? `${importacao.etapa.value} ${importacao.feito.value}/${importacao.total.value || '…'}` : 'Importar do Notion' }}
           </span>
@@ -214,7 +214,7 @@
           title="Lixeira"
         >
           <div class="flex items-center gap-2">
-            <TrashIcon class="w-[18px] h-[18px] text-[var(--muted)]" />
+            <TrashIcon class="w-6 h-6 text-[var(--muted)]" />
             <span v-if="!isSidebarMinimized" class="text-[13px] font-medium">Trash</span>
           </div>
           <span v-if="!isSidebarMinimized && notesStore.trash.length" class="text-[11px] text-[var(--muted)] bg-[var(--bg)] px-1.5 py-0.5 rounded-full">{{ notesStore.trash.length }}</span>
@@ -230,7 +230,7 @@
           <div class="max-w-3xl mx-auto w-full p-6 pt-16 lg:p-12 lg:pt-16">
             <div class="flex items-center justify-between mb-6">
               <div class="flex items-center gap-3">
-                <TrashIcon class="w-7 h-7 text-[var(--muted)]" />
+                <TrashIcon class="w-9 h-9 text-[var(--muted)]" />
                 <h1 class="text-[28px] font-bold text-[var(--text)]">Lixeira</h1>
               </div>
               <button
@@ -252,10 +252,10 @@
                 :key="note.id"
                 class="group flex items-center gap-3 p-3 rounded-lg hover:bg-[var(--bg-hover)] transition-colors"
               >
-                <span class="w-5 h-5 shrink-0 inline-flex items-center justify-center">
-                  <img v-if="note.icon && (note.icon.startsWith('http') || note.icon.startsWith('data:'))" :src="note.icon" class="w-5 h-5 rounded-sm object-cover" />
+                <span class="w-7 h-7 shrink-0 inline-flex items-center justify-center">
+                  <img v-if="note.icon && (note.icon.startsWith('http') || note.icon.startsWith('data:'))" :src="note.icon" class="w-7 h-7 rounded-sm object-cover" />
                   <span v-else-if="note.icon" class="text-[15px]">{{ note.icon }}</span>
-                  <DocumentTextIcon v-else class="w-4 h-4 text-[var(--muted)]" />
+                  <DocumentTextIcon v-else class="w-5 h-5 text-[var(--muted)]" />
                 </span>
                 <div class="flex-1 min-w-0">
                   <p class="text-[14px] font-medium text-[var(--text)] truncate">{{ note.title || 'Sem título' }}</p>
@@ -294,7 +294,7 @@
                   <span v-if="i > 0" class="mx-1">/</span>
                   <button @click="notesStore.setActiveNote(b.id)" class="hover:text-[var(--text)] transition-colors truncate max-w-[150px] text-left">
                     <span v-if="b.icon && !b.icon.startsWith('http')">{{ b.icon }}</span>
-                    <DocumentTextIcon v-else-if="!b.icon" class="w-3 h-3 inline-block mr-1 -mt-0.5" />
+                    <DocumentTextIcon v-else-if="!b.icon" class="w-4 h-4 inline-block mr-1 -mt-0.5" />
                     {{ b.title || 'Sem título' }}
                   </button>
                 </template>
@@ -314,7 +314,7 @@
                    @click="notesStore.toggleGraphVisible()"
                    title="Toggle Graph View"
                  >
-                    <ShareIcon class="w-4 h-4" />
+                    <ShareIcon class="w-5 h-5" />
                  </button>
                  <button
                    class="p-1.5 transition-colors"
@@ -322,14 +322,14 @@
                    @click="notesStore.toggleFavorite(notesStore.activeNote.id)"
                    :title="notesStore.activeNote.isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'"
                  >
-                    <StarSolidIcon v-if="notesStore.activeNote.isFavorite" class="w-4 h-4" />
-                    <StarIcon v-else class="w-4 h-4" />
+                    <StarSolidIcon v-if="notesStore.activeNote.isFavorite" class="w-5 h-5" />
+                    <StarIcon v-else class="w-5 h-5" />
                  </button>
                  <button class="text-[var(--muted)] hover:text-[var(--text)] p-1.5 transition-colors" @click="() => createSubPageFromEditor()" title="Nova página dentro desta">
-                    <PlusIcon class="w-4 h-4" />
+                    <PlusIcon class="w-5 h-5" />
                  </button>
                  <button class="text-[var(--muted)] hover:text-[#ff3b30] p-1.5 transition-colors" @click="deleteActiveNote" title="Delete Note">
-                    <TrashIcon class="w-4 h-4" />
+                    <TrashIcon class="w-5 h-5" />
                  </button>
               </div>
            </div>
@@ -349,7 +349,7 @@
                     "Reposicionar" não mexia em nada. -->
                <img v-if="notesStore.activeNote.coverImage" :src="notesStore.activeNote.coverImage" class="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" :style="{ objectPosition: `center ${notesStore.activeNote.coverPositionY ?? 50}%` }" draggable="false" />
                <div v-else class="text-[var(--muted)] text-sm flex flex-col items-center gap-2">
-                  <PhotoIcon class="w-8 h-8 opacity-50" />
+                  <PhotoIcon class="w-10 h-10 opacity-50" />
                   <span>No cover</span>
                </div>
 
@@ -369,28 +369,28 @@
                <!-- Normal controls -->
                <div v-if="!isRepositioningCover" class="absolute bottom-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                   <button v-if="notesStore.activeNote.coverImage" @click.stop="beginReposition" @mousedown.stop class="bg-black/50 hover:bg-black/70 text-white text-xs px-3 py-1.5 rounded backdrop-blur-md transition-colors flex items-center gap-2">
-                     <ArrowsUpDownIcon class="w-4 h-4" />
+                     <ArrowsUpDownIcon class="w-5 h-5" />
                      Reposicionar
                   </button>
                   <button @click.stop="openPicker('cover', $event)" @mousedown.stop class="bg-black/50 hover:bg-black/70 text-white text-xs px-3 py-1.5 rounded backdrop-blur-md transition-colors flex items-center gap-2">
-                     <PhotoIcon class="w-4 h-4" />
+                     <PhotoIcon class="w-5 h-5" />
                      Alterar capa
                   </button>
                   <button v-if="notesStore.activeNote.coverImage" @click.stop="clearCover()" class="bg-black/50 hover:bg-black/70 text-white text-xs px-3 py-1.5 rounded backdrop-blur-md transition-colors flex items-center gap-2">
-                     <TrashIcon class="w-4 h-4" />
+                     <TrashIcon class="w-5 h-5" />
                   </button>
                </div>
              </div>
 
              <div class="max-w-3xl mx-auto px-6 lg:px-12 pb-6 relative group/header" :class="notesStore.activeNote.coverImage ? 'pt-3' : 'pt-12'">
                 <!-- Add Cover / Add Icon Buttons -->
-                <div class="opacity-0 group-hover/header:opacity-100 transition-opacity flex gap-4 mb-1 h-5">
+                <div class="opacity-0 group-hover/header:opacity-100 transition-opacity flex gap-4 mb-1 h-6">
                   <button v-if="!notesStore.activeNote.coverImage" @click="openPicker('cover', $event)" class="text-[var(--muted)] hover:text-[var(--text)] text-sm flex items-center gap-2 transition-colors">
-                     <PhotoIcon class="w-4 h-4" />
+                     <PhotoIcon class="w-5 h-5" />
                      Add Cover
                   </button>
                   <button v-if="!notesStore.activeNote.icon" @click="openPicker('icon', $event)" class="text-[var(--muted)] hover:text-[var(--text)] text-sm flex items-center gap-2 transition-colors">
-                     <FaceSmileIcon class="w-4 h-4" />
+                     <FaceSmileIcon class="w-5 h-5" />
                      Add Icon
                   </button>
                 </div>
@@ -434,10 +434,10 @@
                       @click="notesStore.setActiveNote(backlink.id)"
                     >
                       <div class="flex items-center gap-2">
-                        <span class="w-4 h-4 shrink-0 inline-flex items-center justify-center">
-                          <img v-if="backlink.icon && (backlink.icon.startsWith('http') || backlink.icon.startsWith('data:'))" :src="backlink.icon" class="w-4 h-4 rounded-sm object-cover" />
+                        <span class="w-6 h-6 shrink-0 inline-flex items-center justify-center">
+                          <img v-if="backlink.icon && (backlink.icon.startsWith('http') || backlink.icon.startsWith('data:'))" :src="backlink.icon" class="w-6 h-6 rounded-sm object-cover" />
                           <span v-else-if="backlink.icon" class="text-[14px]">{{ backlink.icon }}</span>
-                          <DocumentTextIcon v-else class="w-4 h-4 text-[var(--muted)]" />
+                          <DocumentTextIcon v-else class="w-5 h-5 text-[var(--muted)]" />
                         </span>
                         <span class="text-[14px] font-medium text-[var(--text)]">{{ backlink.title || 'Sem título' }}</span>
                       </div>
@@ -450,7 +450,7 @@
 
         <!-- Empty State -->
         <div class="flex-1 flex flex-col items-center justify-center min-w-0 bg-[var(--bg)]" v-else>
-           <DocumentTextIcon class="w-16 h-16 text-[var(--border-soft)] mb-4" />
+           <DocumentTextIcon class="w-20 h-20 text-[var(--border-soft)] mb-4" />
            <p class="text-[var(--muted)] text-[15px]">Select a note or create a new one.</p>
            <!-- Celular: a árvore de páginas é uma gaveta; sem estes botões não havia como abrir uma nota nem criar. -->
            <div class="md:hidden mt-6 flex flex-col gap-3 w-56">
@@ -497,28 +497,28 @@
             @click="selectWorkspace(ws.id)"
             class="group flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-[var(--bg-hover)] transition-colors"
           >
-            <span class="w-6 h-6 rounded-md overflow-hidden bg-[var(--bg-hover)] flex items-center justify-center text-[13px] leading-none shrink-0">
+            <span class="w-8 h-8 rounded-md overflow-hidden bg-[var(--bg-hover)] flex items-center justify-center text-[18px] leading-none shrink-0">
               <img v-if="ws.icon && (ws.icon.startsWith('http') || ws.icon.startsWith('data:'))" :src="ws.icon" class="w-full h-full object-cover" />
               <span v-else-if="ws.icon">{{ ws.icon }}</span>
               <img v-else-if="fotoPerfil" :src="fotoPerfil" alt="" class="w-full h-full object-cover" />
               <span v-else>🗂️</span>
             </span>
             <span class="text-[13px] font-medium text-[var(--text)] truncate flex-1">{{ ws.name }}</span>
-            <CheckIcon v-if="ws.id === notesStore.activeWorkspaceId" class="w-4 h-4 text-[var(--accent)] shrink-0" />
+            <CheckIcon v-if="ws.id === notesStore.activeWorkspaceId" class="w-5 h-5 text-[var(--accent)] shrink-0" />
             <button
-              class="w-5 h-5 flex items-center justify-center rounded text-[var(--muted)] hover:text-[var(--text)] opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+              class="w-7 h-7 flex items-center justify-center rounded text-[var(--muted)] hover:text-[var(--text)] opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
               title="Renomear workspace"
               @click.stop="renameWorkspace(ws)"
             >
-              <PencilSquareIcon class="w-3.5 h-3.5" />
+              <PencilSquareIcon class="w-[18px] h-[18px]" />
             </button>
             <button
               v-if="notesStore.workspaces.length > 1"
-              class="w-5 h-5 flex items-center justify-center rounded text-[var(--muted)] hover:text-[#ff3b30] opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+              class="w-7 h-7 flex items-center justify-center rounded text-[var(--muted)] hover:text-[#ff3b30] opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
               title="Apagar workspace"
               @click.stop="confirmDeleteWorkspace(ws)"
             >
-              <TrashIcon class="w-3.5 h-3.5" />
+              <TrashIcon class="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
@@ -527,7 +527,7 @@
             @click="createWorkspace"
             class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-[13px] font-medium text-[var(--accent)] transition-colors"
           >
-            <PlusIcon class="w-4 h-4" />
+            <PlusIcon class="w-5 h-5" />
             Novo workspace
           </button>
         </div>
@@ -634,9 +634,6 @@ import {
   ArrowUpTrayIcon,
   DocumentTextIcon,
   PlusIcon,
-  MagnifyingGlassIcon,
-  Bars3Icon,
-  Bars3BottomLeftIcon,
   TrashIcon,
   PhotoIcon,
   FaceSmileIcon,

@@ -23,7 +23,7 @@
               : 'text-[var(--text)] hover:bg-[var(--bg-hover)]'"
             @click="run(item)"
           >
-            <component :is="item.icon" v-if="item.icon" class="w-4 h-4 shrink-0 opacity-80" />
+            <component :is="item.icon" v-if="item.icon" class="w-5 h-5 shrink-0 opacity-80" />
             <span class="flex-1 truncate">{{ item.label }}</span>
             <span v-if="item.shortcut" class="text-[11px] text-[var(--muted)] shrink-0 pl-3">{{ item.shortcut }}</span>
           </button>

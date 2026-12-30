@@ -8,7 +8,7 @@
           : isActive ? 'bg-[var(--bg-hover)] text-white' : 'text-[var(--text)] hover:bg-[var(--bg-hover)]',
         zona === 'dentro' ? 'ring-1 ring-[var(--accent)] ring-inset bg-[var(--bg-hover)]' : ''
       ]"
-      :style="{ paddingLeft: depth * 14 + 4 + 'px' }"
+      :style="{ paddingLeft: depth * 20 + 4 + 'px' }"
       :draggable="isRenaming ? 'false' : 'true'"
       tabindex="0"
       @keydown="onKeydown"
@@ -27,7 +27,7 @@
         v-if="zona === 'antes' || zona === 'depois'"
         class="absolute left-0 right-0 h-0.5 bg-[var(--accent)] rounded-full pointer-events-none z-10"
         :class="zona === 'antes' ? '-top-px' : '-bottom-px'"
-        :style="{ marginLeft: depth * 14 + 4 + 'px' }"
+        :style="{ marginLeft: depth * 20 + 4 + 'px' }"
       >
         <span class="absolute -left-1 -top-[3px] w-2 h-2 rounded-full bg-[var(--accent)]"></span>
       </div>
@@ -35,22 +35,22 @@
       <!-- Chevron / spacer -->
       <button
         v-if="hasChildren"
-        class="w-4 h-4 flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] shrink-0"
+        class="w-6 h-6 flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] shrink-0"
         @click.stop="notesStore.toggleExpanded(noteId)"
       >
-        <ChevronRightIcon class="w-3 h-3 transition-transform" :class="expanded ? 'rotate-90' : ''" />
+        <ChevronRightIcon class="w-4 h-4 transition-transform" :class="expanded ? 'rotate-90' : ''" />
       </button>
-      <span v-else class="w-4 h-4 shrink-0"></span>
+      <span v-else class="w-6 h-6 shrink-0"></span>
 
       <!-- Icon -->
-      <span class="w-4 h-4 shrink-0 inline-flex items-center justify-center">
+      <span class="w-6 h-6 shrink-0 inline-flex items-center justify-center">
         <img
           v-if="note && note.icon && (note.icon.startsWith('http') || note.icon.startsWith('data:'))"
           :src="note.icon"
-          class="w-4 h-4 rounded-sm object-cover"
+          class="w-6 h-6 rounded-sm object-cover"
         />
-        <span v-else-if="note && note.icon" class="text-[13px] leading-none">{{ note.icon }}</span>
-        <DocumentTextIcon v-else class="w-[14px] h-[14px] text-[var(--muted)]" />
+        <span v-else-if="note && note.icon" class="text-[20px] leading-none">{{ note.icon }}</span>
+        <DocumentTextIcon v-else class="w-5 h-5 text-[var(--muted)]" />
       </span>
 
       <!-- Title (vira input no rename) -->
@@ -70,31 +70,31 @@
       <!-- Ações da linha. `opacity-0 group-hover:opacity-100` sem `hidden`: o
            espaço fica reservado, então a linha não "pula" ao passar o mouse. -->
       <button
-        class="w-5 h-5 flex items-center justify-center rounded text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/20 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0"
+        class="w-7 h-7 flex items-center justify-center rounded text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/20 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0"
         title="Mais ações"
         @click.stop="openMenu($event)"
       >
-        <EllipsisHorizontalIcon class="w-4 h-4" />
+        <EllipsisHorizontalIcon class="w-5 h-5" />
       </button>
 
       <!-- Favorito (acesso rápido na seção Favoritos): fica visível quando marcada -->
       <button
-        class="w-5 h-5 flex items-center justify-center rounded hover:bg-black/20 focus:opacity-100 transition-opacity shrink-0"
+        class="w-7 h-7 flex items-center justify-center rounded hover:bg-black/20 focus:opacity-100 transition-opacity shrink-0"
         :class="note?.isFavorite ? 'text-yellow-400 opacity-100' : 'text-[var(--muted)] hover:text-[var(--text)] opacity-0 group-hover:opacity-100'"
         :title="note?.isFavorite ? 'Tirar dos favoritos' : 'Adicionar aos favoritos'"
         @click.stop="notesStore.toggleFavorite(noteId)"
       >
-        <StarSolidIcon v-if="note?.isFavorite" class="w-3.5 h-3.5" />
-        <StarIcon v-else class="w-3.5 h-3.5" />
+        <StarSolidIcon v-if="note?.isFavorite" class="w-[18px] h-[18px]" />
+        <StarIcon v-else class="w-[18px] h-[18px]" />
       </button>
 
       <!-- Add sub-note -->
       <button
-        class="w-5 h-5 flex items-center justify-center rounded text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/20 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0"
+        class="w-7 h-7 flex items-center justify-center rounded text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/20 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0"
         title="Adicionar sub-nota"
         @click.stop="addChild"
       >
-        <PlusIcon class="w-3.5 h-3.5" />
+        <PlusIcon class="w-[18px] h-[18px]" />
       </button>
     </div>
 

@@ -103,7 +103,7 @@ function abrir(id?: string) {
         @keydown.enter.prevent="abrir()"
       >
         <div class="flex items-center gap-2 px-4 border-b border-[var(--border-soft)]">
-          <MagnifyingGlassIcon class="w-4 h-4 text-[var(--muted)] shrink-0" />
+          <MagnifyingGlassIcon class="w-5 h-5 text-[var(--muted)] shrink-0" />
           <input
             ref="campo"
             v-model="termo"
@@ -128,14 +128,14 @@ function abrir(id?: string) {
             @click="abrir(nota.id)"
             @mousemove="selecionado = i"
           >
-            <span class="w-4 h-4 shrink-0 inline-flex items-center justify-center">
+            <span class="w-6 h-6 shrink-0 inline-flex items-center justify-center">
               <img
                 v-if="nota.icon && (nota.icon.startsWith('http') || nota.icon.startsWith('data:'))"
                 :src="nota.icon"
-                class="w-4 h-4 rounded-sm object-cover"
+                class="w-6 h-6 rounded-sm object-cover"
               />
-              <span v-else-if="nota.icon" class="text-[13px]">{{ nota.icon }}</span>
-              <DocumentTextIcon v-else class="w-[14px] h-[14px] text-[var(--muted)]" />
+              <span v-else-if="nota.icon" class="text-[18px]">{{ nota.icon }}</span>
+              <DocumentTextIcon v-else class="w-5 h-5 text-[var(--muted)]" />
             </span>
             <span class="text-[13px] font-medium truncate">{{ nota.title || 'Sem título' }}</span>
           </button>

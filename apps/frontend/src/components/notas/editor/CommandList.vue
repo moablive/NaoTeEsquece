@@ -12,8 +12,8 @@
         @pointerdown.prevent
         @click="selectItem(index)"
       >
-        <div class="w-8 h-8 rounded border border-[var(--border-soft)] bg-[var(--bg)] flex items-center justify-center shrink-0">
-          <span v-if="item.icon" v-html="item.icon" class="w-4 h-4 text-[var(--text)]"></span>
+        <div class="w-10 h-10 rounded border border-[var(--border-soft)] bg-[var(--bg)] flex items-center justify-center shrink-0">
+          <span v-if="item.icon" v-html="item.icon" class="w-5 h-5 text-[var(--text)]"></span>
         </div>
         <div class="flex-1 min-w-0">
           <div class="font-medium text-sm truncate">{{ item.title }}</div>

@@ -216,7 +216,7 @@ const editor = useEditor({
             {
               title: 'Heading 1',
               description: 'Big section heading.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h8M4 18V6M12 18V6M17 12h3M17 18v-6M20 18v-6"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h8M4 18V6M12 18V6M17 12h3M17 18v-6M20 18v-6"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).setNode('heading', { level: 1 }).run();
               },
@@ -224,7 +224,7 @@ const editor = useEditor({
             {
               title: 'Heading 2',
               description: 'Medium section heading.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h8M4 18V6M12 18V6M17 12h4M17 18v-6M21 18v-6"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h8M4 18V6M12 18V6M17 12h4M17 18v-6M21 18v-6"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).setNode('heading', { level: 2 }).run();
               },
@@ -232,7 +232,7 @@ const editor = useEditor({
             {
               title: 'Heading 3',
               description: 'Small section heading.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h8M4 18V6M12 18V6M17 12h5M17 18v-6M22 18v-6"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h8M4 18V6M12 18V6M17 12h5M17 18v-6M22 18v-6"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).setNode('heading', { level: 3 }).run();
               },
@@ -240,7 +240,7 @@ const editor = useEditor({
             {
               title: 'Bullet List',
               description: 'Create a simple bulleted list.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).toggleBulletList().run();
               },
@@ -248,7 +248,7 @@ const editor = useEditor({
             {
               title: 'To-do list',
               description: 'Lista de tarefas com caixa de marcar.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).toggleTaskList().run();
               },
@@ -256,7 +256,7 @@ const editor = useEditor({
             {
               title: 'Numbered list',
               description: 'Lista numerada.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).toggleOrderedList().run();
               },
@@ -264,7 +264,7 @@ const editor = useEditor({
             {
               title: 'Quote',
               description: 'Citação recuada.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h3"/><path d="M14 21c3 0 7-1 7-8V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h3"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h3"/><path d="M14 21c3 0 7-1 7-8V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h3"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).toggleBlockquote().run();
               },
@@ -272,7 +272,7 @@ const editor = useEditor({
             {
               title: 'Divider',
               description: 'Linha horizontal para separar seções.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).setHorizontalRule().run();
               },
@@ -280,7 +280,7 @@ const editor = useEditor({
             {
               title: 'Code',
               description: 'Bloco de código com destaque de sintaxe.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).setCodeBlock().run();
               },
@@ -288,7 +288,7 @@ const editor = useEditor({
             {
               title: 'Toggle list',
               description: 'Lista recolhível, estilo Notion.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 13 10 9 14"/><line x1="17" y1="10" x2="21" y2="10"/><line x1="9" y1="19" x2="21" y2="19"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 13 10 9 14"/><line x1="17" y1="10" x2="21" y2="10"/><line x1="9" y1="19" x2="21" y2="19"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).setToggleList().run();
               },
@@ -296,7 +296,7 @@ const editor = useEditor({
             {
               title: 'Callout',
               description: 'Caixa de destaque com ícone e cor.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="9" x2="8" y2="9.01"/><line x1="12" y1="9" x2="17" y2="9"/><line x1="8" y1="14" x2="17" y2="14"/></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="9" x2="8" y2="9.01"/><line x1="12" y1="9" x2="17" y2="9"/><line x1="8" y1="14" x2="17" y2="14"/></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).setCallout().run();
               },
@@ -304,7 +304,7 @@ const editor = useEditor({
             {
               title: 'Page',
               description: 'Cria uma página dentro desta.',
-              icon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>',
+              icon: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>',
               command: ({ editor, range }: SlashContext) => {
                 editor.chain().focus().deleteRange(range).run();
                 // O DashboardView cria a nota filha e chama de volta com o id
