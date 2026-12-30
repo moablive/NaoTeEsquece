@@ -207,3 +207,21 @@ const listas = computed(() => [
     </section>
   </div>
 </template>
+
+<style scoped>
+.kpi {
+  @apply bg-m-surface-raised border border-m-surface-border rounded-3xl p-5 shadow-m-card hover:shadow-m-card-hover transition-all duration-300 ease-smooth relative overflow-hidden flex flex-col gap-2 min-h-[164px];
+}
+.kpi-head {
+  @apply flex items-center justify-between;
+}
+.kpi-label {
+  @apply text-xs font-semibold text-m-muted;
+}
+.kpi-value {
+  @apply text-2xl font-bold font-display tabular-nums tracking-tight text-m-fg;
+}
+.kpi-sub {
+  @apply flex items-center gap-2 text-[11px];
+}
+</style>
