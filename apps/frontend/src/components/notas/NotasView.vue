@@ -65,9 +65,12 @@
           <BuscaPilula v-model="notesStore.searchQuery" :icone="DocumentTextIcon" placeholder="Buscar notas" />
         </Teleport>
 
-        <!-- Favorites -->
-        <div v-if="!isSidebarMinimized && notesStore.favorites.length" class="mb-4">
-          <h3 class="text-[11px] font-bold text-[var(--muted)] mb-2 px-2 uppercase tracking-wide">Favorites</h3>
+        <!-- Favoritos: acesso rápido. Marque com a estrela da linha da página (ou do cabeçalho da nota). -->
+        <div v-if="!isSidebarMinimized && !notesStore.searchQuery.trim()" class="mb-4">
+          <h3 class="text-[11px] font-bold text-[var(--muted)] mb-2 px-2 uppercase tracking-wide">Favoritos</h3>
+          <p v-if="!notesStore.favorites.length" class="px-3 py-1 text-[12px] text-[var(--muted)]">
+            Clique na estrela de uma página para fixá-la aqui.
+          </p>
           <div class="space-y-[2px]">
             <div
               v-for="note in notesStore.favorites"
@@ -83,35 +86,12 @@
               </span>
               <span class="text-[13px] font-medium truncate flex-1">{{ note.title || 'Sem título' }}</span>
               <button
-                class="w-5 h-5 flex items-center justify-center rounded text-[var(--accent)] opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                title="Desfavoritar"
+                class="w-5 h-5 flex items-center justify-center rounded text-yellow-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                title="Tirar dos favoritos"
                 @click.stop="notesStore.toggleFavorite(note.id)"
               >
                 <StarSolidIcon class="w-3.5 h-3.5" />
               </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Recents: as últimas abertas, para voltar sem caçar na árvore.
-             Escondida enquanto há busca em curso, porque aí a lista de baixo
-             já é um resultado plano e duas listas competiriam pela atenção. -->
-        <div v-if="!isSidebarMinimized && !notesStore.searchQuery.trim() && notesStore.recents.length" class="mb-4">
-          <h3 class="text-[11px] font-bold text-[var(--muted)] mb-2 px-2 uppercase tracking-wide">Recents</h3>
-          <div class="space-y-[2px]">
-            <div
-              v-for="note in notesStore.recents"
-              :key="'rec-' + note.id"
-              @click="notesStore.setActiveNote(note.id)"
-              class="flex items-center gap-2 py-1.5 rounded-lg cursor-pointer px-3 transition-colors"
-              :class="notesStore.activeNoteId === note.id && viewMode === 'notes' ? 'bg-[var(--bg-hover)] text-white' : 'hover:bg-[var(--bg-hover)] text-[var(--text)]'"
-            >
-              <span class="w-4 h-4 shrink-0 inline-flex items-center justify-center">
-                <img v-if="note.icon && (note.icon.startsWith('http') || note.icon.startsWith('data:'))" :src="note.icon" class="w-4 h-4 rounded-sm object-cover" />
-                <span v-else-if="note.icon" class="text-[13px]">{{ note.icon }}</span>
-                <DocumentTextIcon v-else class="w-[14px] h-[14px] text-[var(--muted)]" />
-              </span>
-              <span class="text-[13px] font-medium truncate flex-1">{{ note.title || 'Sem título' }}</span>
             </div>
           </div>
         </div>

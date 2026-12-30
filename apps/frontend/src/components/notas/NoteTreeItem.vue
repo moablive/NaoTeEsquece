@@ -77,6 +77,17 @@
         <EllipsisHorizontalIcon class="w-4 h-4" />
       </button>
 
+      <!-- Favorito (acesso rápido na seção Favoritos): fica visível quando marcada -->
+      <button
+        class="w-5 h-5 flex items-center justify-center rounded hover:bg-black/20 focus:opacity-100 transition-opacity shrink-0"
+        :class="note?.isFavorite ? 'text-yellow-400 opacity-100' : 'text-[var(--muted)] hover:text-[var(--text)] opacity-0 group-hover:opacity-100'"
+        :title="note?.isFavorite ? 'Tirar dos favoritos' : 'Adicionar aos favoritos'"
+        @click.stop="notesStore.toggleFavorite(noteId)"
+      >
+        <StarSolidIcon v-if="note?.isFavorite" class="w-3.5 h-3.5" />
+        <StarIcon v-else class="w-3.5 h-3.5" />
+      </button>
+
       <!-- Add sub-note -->
       <button
         class="w-5 h-5 flex items-center justify-center rounded text-[var(--muted)] hover:text-[var(--text)] hover:bg-black/20 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0"
@@ -114,6 +125,7 @@ import {
   StarIcon,
   TrashIcon,
 } from '@heroicons/vue/24/outline';
+import { StarIcon as StarSolidIcon } from '@heroicons/vue/24/solid';
 
 defineOptions({ name: 'NoteTreeItem' });
 

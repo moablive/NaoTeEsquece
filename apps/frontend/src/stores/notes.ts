@@ -580,7 +580,8 @@ export const useNotesStore = defineStore('notes', {
     favorites(state): NoteDto[] {
       return state.notes
         .filter(n => n.isFavorite)
-        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+        // Ordem estável (por título): ordenar por edição faria o favorito pular de lugar a cada alteração.
+        .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
     },
     // Últimas notas abertas, na ordem do histórico. Ids que não resolvem são
     // descartados em silêncio: nota apagada, na lixeira ou de outro workspace
