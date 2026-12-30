@@ -64,6 +64,17 @@ describe('blocos do Notion', () => {
     expect(html).toContain('data-checked="false"');
   });
 
+  it('ícone de imagem (icons8) do callout é mantido como URL', async () => {
+    const url = 'https://img.icons8.com/?size=48&id=abc&format=png';
+    const r = await parseExportNotion(
+      um(`<aside>\n<img src="${url}" alt="x" width="40px" />\n\ntexto\n\n</aside>\n`),
+      async () => null,
+    );
+    const html = r.notas[0]!.html;
+    expect(html).toContain('data-icon="https://img.icons8.com/?size=48&amp;id=abc&amp;format=png"');
+    expect(html).not.toContain('<img');
+  });
+
   it('link para base de dados (.csv) vira link de nota', async () => {
     const r = await parseExportNotion(
       um(`[Tabela](Base%20${'e'.repeat(32)}_all.csv)\n`),

@@ -121,8 +121,11 @@ function blocosParaHtml(html: string): string {
   const partes = saida.split(P(CALLOUT_ABRE));
   saida = partes[0] ?? '';
   for (const resto of partes.slice(1)) {
-    const limpo = resto.replace(/^\s*(<p>\s*)?<img[^>]*icons8[^>]*>\s*(<\/p>)?/i, '');
-    const { icone, html: corpo } = emojiInicial(limpo);
+    // Ícone de imagem do Notion (icons8): o callout aceita URL como ícone, então guarda a URL.
+    const img = resto.match(/^\s*(?:<p>\s*)?<img[^>]*?\bsrc="(https:\/\/img\.icons8\.com\/[^"]+)"[^>]*>\s*(?:<\/p>)?/i);
+    const limpo = img ? resto.slice(img[0].length) : resto;
+    const { icone: emoji, html: corpo } = emojiInicial(limpo);
+    const icone = img?.[1] ? escapeHtml(img[1]) : emoji;
     saida += `<div data-callout class="callout" data-icon="${icone}" data-color="gray" data-open="true">${corpo}`;
   }
   return saida.replace(P(CALLOUT_FECHA), '</div>');
