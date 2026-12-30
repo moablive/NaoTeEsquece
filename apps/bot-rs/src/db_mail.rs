@@ -374,7 +374,7 @@ impl Db {
                JOIN user_settings s ON s.loginhub_id::text = g.user_id \
                     AND s.telegram_id IS NOT NULL AND s.telegram_id <> '' \
               WHERE g.status = 'pending' AND g.notified_at IS NULL \
-                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id::text = m.user_id AND um.ativo \
+                AND EXISTS (SELECT 1 FROM user_modulos um WHERE um.loginhub_id::text = g.user_id AND um.ativo \
                             AND (um.ate IS NULL OR um.ate > now()) \
                             AND 'email' = ANY(um.modulos) AND 'dinheiro' = ANY(um.modulos)) \
               ORDER BY g.created_at ASC LIMIT 50",

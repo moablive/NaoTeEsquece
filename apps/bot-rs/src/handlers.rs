@@ -181,6 +181,13 @@ pub async fn voz(app: &App, chat: ChatId, tg: i64, file_id: teloxide::types::Fil
         // A IA devolve hora de PAREDE; a coluna guarda UTC — sem esta virada a
         // tarefa aparece 3 horas cedo no calendário.
         let parede = extraida.scheduled_at.as_deref().and_then(para_hora_de_parede);
+        // Reunião (hora marcada com outra pessoa) entra com duração, como no antigo
+        // "🎤 Reunião por Áudio": todo áudio passa por aqui e já agenda sozinho.
+        let duracao = if extraida.reuniao && parede.is_some() {
+            Some(extraida.duracao_minutos.unwrap_or(60))
+        } else {
+            None
+        };
         let task = app
             .db
             .add_task(
@@ -188,12 +195,13 @@ pub async fn voz(app: &App, chat: ChatId, tg: i64, file_id: teloxide::types::Fil
                 &extraida.description,
                 parede.map(|p| parede_para_instante(p).naive_utc()),
                 grupo_id.as_deref(),
-                None,
+                duracao.and_then(|d| i32::try_from(d).ok()),
             )
             .await?;
 
         let mut final_msg = format!(
-            "✅ <b>Tarefa adicionada por voz!</b>\n\n📝 <b>Descrição:</b> {}\n📁 <b>Lista:</b> {}\n",
+            "{}\n\n📝 <b>Descrição:</b> {}\n📁 <b>Lista:</b> {}\n",
+            if duracao.is_some() { "✅ <b>Reunião agendada por voz!</b>" } else { "✅ <b>Tarefa adicionada por voz!</b>" },
             esc_html(&task.description),
             esc_html(extraida.group_name.as_deref().unwrap_or("Geral"))
         );

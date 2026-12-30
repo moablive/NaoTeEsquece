@@ -18,6 +18,10 @@ pub struct TarefaExtraida {
     pub group_name: Option<String>,
     /// Hora de parede, "2026-09-17 15:00:00".
     pub scheduled_at: Option<String>,
+    /// Reunião/compromisso com hora marcada: entra no calendário com duração.
+    pub reuniao: bool,
+    /// Duração em minutos quando é reunião (padrão 60).
+    pub duracao_minutos: Option<i64>,
 }
 
 #[derive(Debug, Clone)]
@@ -92,6 +96,9 @@ Dada a transcrição de áudio do usuário, você deve identificar:
 1. A descrição da tarefa (clara e direta).
 2. O nome da lista em que a tarefa deve ser salva, baseando-se nestas opções disponíveis: [{grupos}]. Se não se encaixar perfeitamente, retorne null.
 3. A data e hora para a tarefa, no formato YYYY-MM-DDTHH:mm:ss, SEM fuso horário (nada de "Z" no fim). Se não for mencionada uma data clara, retorne null.
+4. "isMeeting": true se for reunião, encontro, consulta, call, visita ou compromisso com outra pessoa em hora marcada; false para tarefa comum (comprar, pagar, fazer algo).
+5. "durationMinutes": duração em minutos se for reunião (use a hora de término quando dita; sem informação, 60). Para tarefa comum, null.
+6. Para reunião, a descrição começa por "Reunião" quando fizer sentido (ex.: "Reunião com o contador").
 
 AGORA é {agora} no fuso do usuário (São Paulo).
 Use esta referência para resolver "hoje", "amanhã", "depois de amanhã" e dias da semana.
@@ -101,7 +108,9 @@ Exemplo de saída esperada:
 {{
   "description": "Comprar pão",
   "groupName": "Compras",
-  "scheduledAt": "2026-09-17T10:00:00"
+  "scheduledAt": "2026-09-17T10:00:00",
+  "isMeeting": false,
+  "durationMinutes": null
 }}
 
 Transcrição do usuário: "{transcricao}"
@@ -123,6 +132,12 @@ Transcrição do usuário: "{transcricao}"
     Ok(TarefaExtraida {
         description: texto_ou_none(&r, "description").unwrap_or_else(|| "Tarefa sem nome".into()),
         group_name: texto_ou_none(&r, "groupName"),
+        reuniao: r.get("isMeeting").and_then(serde_json::Value::as_bool).unwrap_or(false) && quando.is_some(),
+        duracao_minutos: r
+            .get("durationMinutes")
+            .and_then(serde_json::Value::as_f64)
+            .map(|d| d.round() as i64)
+            .filter(|d| (5..=24 * 60).contains(d)),
         scheduled_at: quando,
     })
 }

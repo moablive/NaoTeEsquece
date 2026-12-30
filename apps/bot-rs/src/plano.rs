@@ -64,7 +64,6 @@ pub fn menu_do_modulo(modulo: &str) -> Option<KeyboardMarkup> {
             "✅ Concluir Tarefa",
             "❌ Remover Tarefa",
             "📁 Nova Lista",
-            "🎤 Reunião por Áudio",
         ],
         NOTAS => vec!["📝 Minhas Notas", "🗂️ Meus Workspaces"],
         EMAIL => vec!["📬 Novos E-mails", "📥 Todos os E-mails", "📧 Propostas de E-mail"],
