@@ -6,6 +6,7 @@ import type {
   CreateMailAccountDto,
   MailAccountDto,
   MailCategory,
+  MailContactDto,
   MailFolderDto,
   MailMessageDto,
   MailMessageFilters,
@@ -13,6 +14,7 @@ import type {
   MailRuleDto,
   MailSettingsDto,
   MailSuggestionDto,
+  SendMailDto,
   UpdateMailAccountDto,
 } from '@/types/mail';
 
@@ -32,6 +34,7 @@ export const useMailStore = defineStore('mail', {
   state: () => ({
     accounts: [] as MailAccountDto[],
     folders: [] as MailFolderDto[],
+    contacts: [] as MailContactDto[],
     messages: [] as MailMessageSummaryDto[],
     suggestions: [] as MailSuggestionDto[],
     rules: [] as MailRuleDto[],
@@ -92,6 +95,13 @@ export const useMailStore = defineStore('mail', {
       } catch (e) {
         this.loadError = mailErrorText(e, 'Não consegui carregar o e-mail. Tente de novo.');
       }
+    },
+    async fetchContacts() {
+      this.contacts = await api.get<MailContactDto[]>('/mail/contacts');
+    },
+    /** `copied` falso: saiu, mas a cópia não ficou em Enviados. */
+    async sendMail(body: SendMailDto) {
+      return api.post<{ ok: boolean; copied: boolean }>('/mail/send', body);
     },
     async fetchFolders() {
       this.folders = await api.get<MailFolderDto[]>('/mail/folders');

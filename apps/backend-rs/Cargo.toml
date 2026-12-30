@@ -41,6 +41,7 @@ anyhow = "1"
 hex = "0.4"
 argon2 = "0.5"
 pdf-extract = "0.12.1"
+lettre = { version = "0.11.27", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "ring", "webpki-roots"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

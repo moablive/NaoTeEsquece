@@ -703,4 +703,12 @@ com `telegramId` e a chave de serviço.
 **Variáveis**: `MAIL_SECRET_KEY`, `MAIL_SYNC_MINUTES`, `MAIL_MAX_PER_SYNC` (200), `OLLAMA_URL`
 (`http://server_ollama:11434`), `MAIL_LLM_MODEL`; `MAIL_TEST_PLAIN_IMAP` só para teste local (aceita IMAP sem TLS).
 
-**Fora do escopo desta entrega**: enviar/responder e-mail, Outlook por Graph, Gmail por API/OAuth, anexos, ponte do buscaia.
+**Escrever e contatos (30/12/2026, pedido do dono).** O botão **Escrever** manda um e-mail novo (Para, Cc, Cco, assunto e
+texto) pela caixa escolhida em "De". A aba **Contatos** lista quem já trocou e-mail com as caixas, os mais usados primeiro, e
+os campos completam com esses contatos enquanto se digita (setas, Enter ou Tab). Ninguém cadastra contato: a lista sai de
+`mail_messages` (`mail/contacts.rs`), sem newsletter, spam, lixeira nem remetente automático. O envio (`mail/smtp.rs`,
+`lettre`) usa a mesma senha da caixa no SMTP do provedor (465 com TLS; se não abre, 587 com STARTTLS), só em endereço
+público. Gmail e Outlook guardam sozinhos a cópia em Enviados; nas demais o app a grava por IMAP. API: `GET /api/mail/contacts`
+e `POST /api/mail/send` (`{accountId, to, cc, bcc, subject, text}`, até 50 endereços).
+
+**Ainda não faz**: responder e encaminhar, anexar arquivo, rascunho salvo, Outlook por Graph, Gmail por API/OAuth, ponte do buscaia.

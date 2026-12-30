@@ -38,6 +38,8 @@ pub fn router() -> Router<AppState> {
         .route("/messages/{id}/move", post(move_message))
         .route("/messages/{id}/triage", post(retriage))
         .route("/messages/{id}/read", post(set_read))
+        .route("/contacts", get(super::mail_enviar::list_contacts))
+        .route("/send", post(super::mail_enviar::send_mail))
         .route("/suggestions", get(list_suggestions))
         .route("/suggestions/{id}/approve", post(approve))
         .route("/suggestions/{id}/dismiss", post(dismiss))
@@ -79,7 +81,7 @@ fn mail_disabled() -> ApiError {
     )
 }
 
-fn require_key(st: &AppState) -> ApiResult<&[u8; 32]> {
+pub(super) fn require_key(st: &AppState) -> ApiResult<&[u8; 32]> {
     st.config.mail_secret_key.as_ref().ok_or_else(mail_disabled)
 }
 
@@ -213,7 +215,7 @@ async fn create_account(
     Ok((StatusCode::CREATED, Json(row)))
 }
 
-fn queue_sync(st: &AppState, account_id: &str) {
+pub(super) fn queue_sync(st: &AppState, account_id: &str) {
     let (st, id) = (st.clone(), account_id.to_string());
     tokio::spawn(async move {
         worker::sync_account(&st, &id).await;

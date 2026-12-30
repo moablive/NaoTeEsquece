@@ -13,6 +13,7 @@ mod groups;
 mod hermes;
 mod integrations;
 mod mail;
+mod mail_enviar;
 mod note_folders;
 mod note_reminders;
 pub mod note_workspaces;

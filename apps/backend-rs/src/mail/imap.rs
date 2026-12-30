@@ -111,7 +111,7 @@ fn tls_config() -> Arc<rustls::ClientConfig> {
     .clone()
 }
 
-async fn resolve(t: &Target) -> Result<SocketAddr, ImapError> {
+pub(super) async fn resolve(t: &Target) -> Result<SocketAddr, ImapError> {
     let addrs = timeout(
         CONNECT_TIMEOUT,
         tokio::net::lookup_host((t.host.as_str(), t.port)),
@@ -338,6 +338,25 @@ where
     .await;
     let _ = s.logout().await;
     result
+}
+
+/// Guarda uma mensagem na pasta, já lida (a cópia do que o app enviou).
+pub async fn append(t: &Target, folder: &str, raw: &[u8]) -> Result<(), ImapError> {
+    let tcp = tcp_connect(t).await?;
+    if t.test_plain {
+        append_inner(open(tcp, t).await?, folder, raw).await
+    } else {
+        append_inner(open(tls_connect(tcp, t).await?, t).await?, folder, raw).await
+    }
+}
+
+async fn append_inner<S>(mut s: Sess<S>, folder: &str, raw: &[u8]) -> Result<(), ImapError>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send + std::fmt::Debug,
+{
+    let r = timeout(OP_TIMEOUT, s.append(folder, Some("(\\Seen)"), None, raw)).await.map_err(|_| net("APPEND demorou")).and_then(|r| r.map_err(imap_err));
+    let _ = s.logout().await;
+    r
 }
 
 /// Move uma mensagem para `dest` (UID MOVE; sem a extensão, UID COPY + marca `\Deleted` + UID EXPUNGE) ou, com

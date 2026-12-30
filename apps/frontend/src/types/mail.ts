@@ -129,3 +129,21 @@ export interface MailMessageFilters {
   unreadOnly: boolean;
   q: string;
 }
+
+/** Contato do `GET /mail/contacts`: quem já trocou e-mail com as caixas. */
+export interface MailContactDto {
+  name: string | null;
+  email: string;
+  sent: number;
+  received: number;
+}
+
+/** Corpo do `POST /mail/send`. */
+export interface SendMailDto {
+  accountId: string;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  subject: string;
+  text: string;
+}
