@@ -208,6 +208,21 @@
           <PlusIcon class="w-4 h-4 shrink-0" /> <span v-if="!isSidebarMinimized">New Note</span>
         </button>
 
+        <!-- Importar do Notion (.zip Markdown & CSV) para o workspace Pessoal -->
+        <input ref="notionInput" type="file" accept=".zip,application/zip" class="hidden" @change="aoEscolherNotion" />
+        <button
+          class="flex items-center gap-2 py-1.5 rounded-lg cursor-pointer transition-colors w-full hover:bg-[var(--bg-hover)] text-[var(--text)] disabled:opacity-60 disabled:cursor-wait"
+          :class="isSidebarMinimized ? 'justify-center' : 'px-3'"
+          :disabled="importacao.rodando.value"
+          title="Importar do Notion (.zip)"
+          @click="notionInput?.click()"
+        >
+          <ArrowUpTrayIcon class="w-[18px] h-[18px] shrink-0 text-[var(--muted)]" />
+          <span v-if="!isSidebarMinimized" class="text-[13px] font-medium truncate">
+            {{ importacao.rodando.value ? `${importacao.etapa.value} ${importacao.feito.value}/${importacao.total.value || '…'}` : 'Importar do Notion' }}
+          </span>
+        </button>
+
         <!-- Trash (fixo no rodapé) -->
         <button
           @click="openTrash"
@@ -636,6 +651,7 @@ import { pedidoMenuNotas } from '@/composables/useMenuNotas';
 import { useNotesStore } from '@/stores/notes';
 import type { NoteDto } from '@/types/notes';
 import {
+  ArrowUpTrayIcon,
   DocumentTextIcon,
   PlusIcon,
   MagnifyingGlassIcon,
@@ -662,11 +678,22 @@ import ToastStack from '@/components/notas/ToastStack.vue';
 import GraphView from '@/components/notas/GraphView.vue';
 import QuickSwitcher from '@/components/notas/QuickSwitcher.vue';
 import { useToast } from '@/composables/notas/useToast';
+import { useImportarNotion } from '@/composables/notas/useImportarNotion';
 import '@/styles/dracula.css';
 import '@/styles/notas-editor.css';
 
 const notesStore = useNotesStore();
 const toast = useToast();
+
+// Importação de export do Notion: o arquivo é lido e convertido no navegador.
+const importacao = useImportarNotion();
+const notionInput = ref<HTMLInputElement | null>(null);
+const aoEscolherNotion = async (ev: Event) => {
+  const input = ev.target as HTMLInputElement;
+  const arquivo = input.files?.[0];
+  input.value = '';
+  if (arquivo) await importacao.importar(arquivo);
+};
 
 const isSidebarOpen = ref(false);
 // Botão de menu da barra inferior: gaveta no mobile, recolher/expandir no desktop.

@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { strToU8, zipSync } from 'fflate';
+import { corrigirNome, parseExportNotion, resolverLinks } from './importarNotion';
+
+const H1 = 'a'.repeat(32);
+const H2 = 'b'.repeat(32);
+const H3 = 'c'.repeat(32);
+
+function zipDeTeste(): Uint8Array {
+  return zipSync({
+    'Export-x/Raiz aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.md': strToU8(
+      `# Raiz\n\n[Filha](Raiz/Filha%20${H2}.md)\n\n[Outra](Raiz/Outra%20${H3}.md)\n`,
+    ),
+    [`Export-x/Raiz/Outra ${H3}.md`]: strToU8('# Outra\n\ntexto'),
+    [`Export-x/Raiz/Filha ${H2}.md`]: strToU8(
+      `# Filha\n\n<aside>\n💡\n\ndentro **caixa**\n\n</aside>\n\n<details>\n<summary>Mais</summary>\n\nescondido\n\n</details>\n\n![x](Raiz/foto.png)\n`,
+    ),
+    'Export-x/Raiz/foto.png': new Uint8Array([1, 2, 3]),
+    [`Export-x/Raiz ${H1}_all.csv`]: strToU8('a,b\n1,2\n'),
+    'Export-x/doc.pdf': new Uint8Array([9]),
+  });
+}
+
+describe('parseExportNotion', () => {
+  it('monta a árvore, a ordem pelos links do pai, callout, toggle, imagem e CSV', async () => {
+    const r = await parseExportNotion(zipDeTeste(), async () => 'data:image/jpeg;base64,AAA');
+    const raiz = r.notas.find(n => n.hash === H1)!;
+    const filha = r.notas.find(n => n.hash === H2)!;
+    const outra = r.notas.find(n => n.hash === H3)!;
+    expect(raiz.parentHash).toBeNull();
+    expect(filha.parentHash).toBe(H1);
+    expect([filha.order, outra.order]).toEqual([0, 1]);
+    expect(filha.html).toContain('data-callout');
+    expect(filha.html).toContain('data-icon="💡"');
+    expect(filha.html).toMatch(/<details data-open="false">\s*<summary>Mais<\/summary><div data-toggle-content>/);
+    expect(filha.html).toContain('<img src="data:image/jpeg;base64,AAA">');
+    expect(raiz.html).toContain('<pre><code>a,b');
+    expect(r.ignorados.pdf).toBe(1);
+    expect(r.imagensUsadas).toBe(1);
+  });
+
+  it('resolve links entre páginas para o bloco de sub-página', async () => {
+    const r = await parseExportNotion(zipDeTeste(), async () => null);
+    const raiz = r.notas.find(n => n.hash === H1)!;
+    const html = resolverLinks(raiz.html, new Map([[H2, 'id-2']]), new Map([[H2, 'Filha']]));
+    expect(html).toContain('data-note-id="id-2"');
+    expect(html).not.toContain('{{nota:');
+  });
+});
+
+describe('corrigirNome', () => {
+  it('desfaz UTF-8 lido como latin1', () => {
+    const lidoComoLatin1 = String.fromCharCode(...new TextEncoder().encode('DESCRIÇÃO'));
+    expect(corrigirNome(lidoComoLatin1)).toBe('DESCRIÇÃO');
+    expect(corrigirNome('simples')).toBe('simples');
+  });
+});
