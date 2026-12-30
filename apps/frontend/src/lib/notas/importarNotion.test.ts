@@ -34,7 +34,7 @@ describe('parseExportNotion', () => {
     expect(filha.html).toContain('data-icon="💡"');
     expect(filha.html).toMatch(/<details data-open="false">\s*<summary>Mais<\/summary><div data-toggle-content>/);
     expect(filha.html).toContain('<img src="data:image/jpeg;base64,AAA">');
-    expect(raiz.html).toContain('<pre><code>a,b');
+    expect(raiz.html).toContain('<table><tbody><tr><th><p>a</p></th><th><p>b</p></th></tr><tr><td><p>1</p></td><td><p>2</p></td></tr></tbody></table>');
     expect(r.ignorados.pdf).toBe(1);
     expect(r.imagensUsadas).toBe(1);
   });
@@ -45,6 +45,31 @@ describe('parseExportNotion', () => {
     const html = resolverLinks(raiz.html, new Map([[H2, 'id-2']]), new Map([[H2, 'Filha']]));
     expect(html).toContain('data-note-id="id-2"');
     expect(html).not.toContain('{{nota:');
+  });
+});
+
+describe('blocos do Notion', () => {
+  const um = (md: string) =>
+    zipSync({ [`Export-x/P ${'d'.repeat(32)}.md`]: strToU8(`# P\n\n${md}`) });
+
+  it('emoji composto abre o callout como ícone e checkbox vira lista de tarefas', async () => {
+    const r = await parseExportNotion(
+      um('<aside>\n🧑‍💻\n\ntexto\n\n</aside>\n\n- [x] feito\n- [ ] falta\n'),
+      async () => null,
+    );
+    const html = r.notas[0]!.html;
+    expect(html).toContain('data-icon="🧑‍💻"');
+    expect(html).toContain('<ul data-type="taskList">');
+    expect(html).toContain('data-type="taskItem" data-checked="true"');
+    expect(html).toContain('data-checked="false"');
+  });
+
+  it('link para base de dados (.csv) vira link de nota', async () => {
+    const r = await parseExportNotion(
+      um(`[Tabela](Base%20${'e'.repeat(32)}_all.csv)\n`),
+      async () => null,
+    );
+    expect(r.notas[0]!.html).toContain(`{{nota:${'e'.repeat(32)}}}`);
   });
 });
 

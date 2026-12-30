@@ -107,7 +107,7 @@ function marcarBlocos(md: string): string {
 const P = (m: string) => new RegExp(`<p>\\s*${m}\\s*</p>|${m}`, 'g');
 
 function emojiInicial(html: string): { icone: string; html: string } {
-  const m = html.match(/^\s*<p>\s*(\p{Extended_Pictographic}️?)\s*<\/p>/u);
+  const m = html.match(/^\s*<p>\s*([\p{Extended_Pictographic}\uFE0F\u200D\u{1F3FB}-\u{1F3FF}]+)\s*<\/p>/u);
   if (!m) return { icone: '💡', html };
   return { icone: m[1] ?? '💡', html: html.slice(m[0].length) };
 }
@@ -128,10 +128,59 @@ function blocosParaHtml(html: string): string {
   return saida.replace(P(CALLOUT_FECHA), '</div>');
 }
 
+/** CSV simples com aspas ("a,b" e "" escapado), no formato que o Notion exporta. */
+function lerCsv(texto: string): string[][] {
+  const linhas: string[][] = [];
+  let linha: string[] = [];
+  let campo = '';
+  let aspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (aspas) {
+      if (c === '"' && texto[i + 1] === '"') {
+        campo += '"';
+        i++;
+      } else if (c === '"') aspas = false;
+      else campo += c;
+    } else if (c === '"') aspas = true;
+    else if (c === ',') {
+      linha.push(campo);
+      campo = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && texto[i + 1] === '\n') i++;
+      linha.push(campo);
+      linhas.push(linha);
+      linha = [];
+      campo = '';
+    } else campo += c;
+  }
+  if (campo || linha.length) {
+    linha.push(campo);
+    linhas.push(linha);
+  }
+  return linhas.filter(l => l.some(c => c.trim()));
+}
+
+/** `- [x] item` (que o marked entrega como <input type=checkbox>) vira taskList/taskItem do Tiptap. */
+function tarefasParaHtml(html: string): string {
+  if (!html.includes('<input')) return html;
+  return html
+    .replace(/<li>\s*(?:<p>\s*)?<input\b([^>]*)>\s*/g, (_, attrs: string) =>
+      `<li data-type="taskItem" data-checked="${/\bchecked\b/.test(attrs) ? 'true' : 'false'}">`)
+    .replace(/<ul>(\s*<li data-type="taskItem")/g, '<ul data-type="taskList">$1');
+}
+
 function csvParaHtml(csv: string): string {
-  const texto = csv.replace(/^﻿/, '').trim();
-  if (!texto) return '';
-  return `<h2>Tabela</h2><pre><code>${escapeHtml(texto)}</code></pre>`;
+  const linhas = lerCsv(csv.replace(/^\uFEFF/, ''));
+  const [cabecalho, ...corpo] = linhas;
+  if (!cabecalho) return '';
+  const colunas = cabecalho.length;
+  const celula = (tag: string, v: string | undefined) => `<${tag}><p>${escapeHtml((v ?? '').trim())}</p></${tag}>`;
+  const th = `<tr>${cabecalho.map(v => celula('th', v)).join('')}</tr>`;
+  const trs = corpo
+    .map(l => `<tr>${Array.from({ length: colunas }, (_, i) => celula('td', l[i])).join('')}</tr>`)
+    .join('');
+  return `<table><tbody>${th}${trs}</tbody></table>`;
 }
 
 interface Arquivo {
@@ -229,6 +278,7 @@ export async function parseExportNotion(
     const order = 0;
     let html = await marked.parse(marcarBlocos(corpo), { gfm: true, async: true });
     html = blocosParaHtml(html);
+    html = tarefasParaHtml(html);
 
     // Imagens locais viram data URI; ícones/externos do icons8 caem fora.
     const imgs = [...html.matchAll(/<img\b[^>]*?\bsrc="([^"]+)"[^>]*>/gi)];
@@ -249,14 +299,14 @@ export async function parseExportNotion(
       const alvo = decodeUri(href);
       if (/^https?:|^mailto:/i.test(alvo)) return todo;
       const h = alvo.match(HASH_RE);
-      if (h && /\.md$/i.test(alvo)) return `{{nota:${(h[1] ?? '').toLowerCase()}}}`;
+      if (h && /\.(md|csv)$/i.test(alvo)) return `{{nota:${(h[1] ?? '').toLowerCase()}}}`;
       return texto;
     });
 
     // CSV da base de dados desta página (mesmo hash, sufixo _all).
     for (const c of csvs) {
       if (hashDe(c.caminho) === hash && c.caminho.split('/').slice(0, -1).join('/') === dirPai) {
-        html += csvParaHtml(strFromU8(c.dados));
+        html += `<h2>Tabela</h2>${csvParaHtml(strFromU8(c.dados))}`;
       }
     }
 
@@ -271,9 +321,15 @@ export async function parseExportNotion(
     n.parentHash = pai;
     filhas.set(pai, [...(filhas.get(pai) ?? []), n]);
   }
+  const ORDEM_RAIZ = [/^<?\s*MY Os/i, /^<?\s*Project/i, /^<?\s*TI Os/i, /^<?\s*Music/i, /^People$/i, /^Home views$/i];
+  const posRaiz = (n: NotaImportada) => {
+    const i = ORDEM_RAIZ.findIndex(re => re.test(n.title));
+    return i === -1 ? ORDEM_RAIZ.length : i;
+  };
   for (const [pai, lista] of filhas) {
     const htmlPai = pai ? porHash.get(pai)!.html : '';
     const pos = (n: NotaImportada) => {
+      if (pai === null) return posRaiz(n);
       const i = htmlPai.indexOf(`{{nota:${n.hash}}}`);
       return i === -1 ? Number.MAX_SAFE_INTEGER : i;
     };

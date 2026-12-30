@@ -30,6 +30,10 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import Image from '@tiptap/extension-image';
+import Table from '@tiptap/extension-table';
+import TableRow from '@tiptap/extension-table-row';
+import TableHeader from '@tiptap/extension-table-header';
+import TableCell from '@tiptap/extension-table-cell';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import SlashCommands from './slashExtension';
@@ -187,6 +191,11 @@ const editor = useEditor({
     }).configure({ lowlight, defaultLanguage: DEFAULT_CODE_LANGUAGE }),
     // Imagens vêm da importação do Notion (data URI reduzida); sem a extensão o <img> some ao abrir.
     Image.configure({ allowBase64: true }),
+    // Tabelas vêm dos CSVs e das tabelas do Notion na importação.
+    Table,
+    TableRow,
+    TableHeader,
+    TableCell,
     TaskList,
     // nested: sub-tarefa com Tab, como no Notion.
     TaskItem.configure({ nested: true }),
